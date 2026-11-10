@@ -85,9 +85,10 @@ TransferDetails::setDestPoints(
   m_u = static_cast< tk::Fields* >( &u );
   m_donecb = cb;
 
-  // Initialize msg counters, callback, and background solution data
+  // Initialize msg counters, requested sources, callback, and background data
   m_numsent = 0;
   m_numreceived = 0;
+  m_requestedSources.clear();
   background();
 
   // Send vertex data to the collision detection library
@@ -220,6 +221,7 @@ TransferDetails::processCollisions(
   for (int i = 0; i < numchares; i++) {
     auto I = static_cast< std::size_t >( i );
     if (pColls[I].empty()) continue;
+    m_requestedSources.push_back(i);
     m_numsent++;
     proxy[i].determineActualCollisions( thisProxy,
                                         thisIndex,

@@ -91,6 +91,7 @@ class TransferDetails : public CBase_TransferDetails {
     void pup( PUP::er &p ) override {
       p | m_firstchunk;
       p | m_expectedDestinations;
+      p | m_requestedSources;
     }
     //! \brief Pack/Unpack serialize operator|
     //! \param[in,out] p Charm++'s PUP::er serializer object reference
@@ -114,6 +115,9 @@ class TransferDetails : public CBase_TransferDetails {
     int m_numreceived;
     //! Called once the transfer is complete (m_numsent == m_numreceived)
     CkCallback m_donecb;
+
+    //! Source chunks requested by this destination chunk
+    std::vector< int > m_requestedSources;
 
     //! Destination chunks expected to request data from this source chunk
     std::vector< int > m_expectedDestinations;
