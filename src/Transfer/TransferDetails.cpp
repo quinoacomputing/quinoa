@@ -15,6 +15,8 @@
 #include "DerivedData.hpp"
 #include "M2MTransfer.hpp"
 
+#include <algorithm>
+
 #include "collidecharm.h"
 
 #if defined(__clang__)
@@ -66,6 +68,8 @@ TransferDetails::setSourceTets(
   m_inpoel = inpoel;
   m_expectedDestinations.clear();
   m_receivedDestinations.clear();
+  m_expectedDestinationsReceived = false;
+  m_receiptComplete = false;
 
   // Send tetrahedron data to the collision detection library
   collideTets();
@@ -106,6 +110,8 @@ TransferDetails::setExpectedDestinations(
 // *****************************************************************************
 {
   m_expectedDestinations = destinations;
+  m_expectedDestinationsReceived = true;
+  updateReceiptCompletion();
 }
 
 void
@@ -115,7 +121,31 @@ TransferDetails::destinationReceived( int index )
 //! \param[in] index Destination chunk index
 // *****************************************************************************
 {
-  m_receivedDestinations.push_back(index);
+  if (std::find( m_receivedDestinations.begin(),
+                 m_receivedDestinations.end(), index ) ==
+      m_receivedDestinations.end())
+  {
+    m_receivedDestinations.push_back(index);
+  }
+  updateReceiptCompletion();
+}
+
+void
+TransferDetails::updateReceiptCompletion()
+// *****************************************************************************
+//  Update source transfer receipt completion state
+// *****************************************************************************
+{
+  m_receiptComplete =
+    m_expectedDestinationsReceived &&
+    m_expectedDestinations.size() == m_receivedDestinations.size() &&
+    std::all_of( m_expectedDestinations.begin(),
+                 m_expectedDestinations.end(),
+                 [this]( int destination ) {
+      return std::find( m_receivedDestinations.begin(),
+                        m_receivedDestinations.end(), destination ) !=
+             m_receivedDestinations.end();
+    } );
 }
 
 void

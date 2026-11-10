@@ -97,6 +97,8 @@ class TransferDetails : public CBase_TransferDetails {
       p | m_requestedSources;
       p | m_receivedDestinations;
       p | m_sourceProxy;
+      p | m_expectedDestinationsReceived;
+      p | m_receiptComplete;
     }
     //! \brief Pack/Unpack serialize operator|
     //! \param[in,out] p Charm++'s PUP::er serializer object reference
@@ -132,6 +134,15 @@ class TransferDetails : public CBase_TransferDetails {
 
     //! Destination chunks that have received data from this source chunk
     std::vector< int > m_receivedDestinations;
+
+    //! True if the expected destination list has arrived
+    bool m_expectedDestinationsReceived;
+
+    //! True if all expected destinations have acknowledged receipt
+    bool m_receiptComplete;
+
+    //! Update source transfer receipt completion state
+    void updateReceiptCompletion();
 
     //! Initialize dest mesh solution with background data
     void background();
