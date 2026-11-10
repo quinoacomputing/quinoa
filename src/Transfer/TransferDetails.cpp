@@ -64,6 +64,8 @@ TransferDetails::setSourceTets(
   m_coord = coords;
   m_u = const_cast< tk::Fields* >( &u );
   m_inpoel = inpoel;
+  m_expectedDestinations.clear();
+  m_receivedDestinations.clear();
 
   // Send tetrahedron data to the collision detection library
   collideTets();
@@ -104,6 +106,16 @@ TransferDetails::setExpectedDestinations(
 // *****************************************************************************
 {
   m_expectedDestinations = destinations;
+}
+
+void
+TransferDetails::destinationReceived( int index )
+// *****************************************************************************
+//  Record data received by a destination chunk
+//! \param[in] index Destination chunk index
+// *****************************************************************************
+{
+  m_receivedDestinations.push_back(index);
 }
 
 void
@@ -184,6 +196,7 @@ TransferDetails::processCollisions(
 {
   const tk::UnsMesh::Coords& coord = *m_coord;
   int mychunk = thisIndex + m_firstchunk;
+  m_sourceProxy = proxy;
 
   std::vector< std::vector< PotentialCollision > >
     pColls( static_cast<std::size_t>(numchares) );
@@ -303,6 +316,9 @@ TransferDetails::transferSolution( const std::vector< SolutionData >& soln )
   // Inform the caller if we've received all solution data
   m_numreceived++;
   if (m_numreceived == m_numsent) {
+    for (auto source : m_requestedSources) {
+      m_sourceProxy[source].destinationReceived(thisIndex);
+    }
     m_donecb.send();
   }
 }

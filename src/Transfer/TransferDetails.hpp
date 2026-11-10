@@ -68,6 +68,9 @@ class TransferDetails : public CBase_TransferDetails {
     void setExpectedDestinations(
       const std::vector< int >& destinations );
 
+    //! Record data received by a destination chunk
+    void destinationReceived( int index );
+
     //! Process potential collisions in the destination mesh
     void processCollisions( CProxy_TransferDetails proxy,
                             int nchare,
@@ -92,6 +95,8 @@ class TransferDetails : public CBase_TransferDetails {
       p | m_firstchunk;
       p | m_expectedDestinations;
       p | m_requestedSources;
+      p | m_receivedDestinations;
+      p | m_sourceProxy;
     }
     //! \brief Pack/Unpack serialize operator|
     //! \param[in,out] p Charm++'s PUP::er serializer object reference
@@ -116,11 +121,17 @@ class TransferDetails : public CBase_TransferDetails {
     //! Called once the transfer is complete (m_numsent == m_numreceived)
     CkCallback m_donecb;
 
+    //! Proxy for source chunks requested by this destination chunk
+    CProxy_TransferDetails m_sourceProxy;
+
     //! Source chunks requested by this destination chunk
     std::vector< int > m_requestedSources;
 
     //! Destination chunks expected to request data from this source chunk
     std::vector< int > m_expectedDestinations;
+
+    //! Destination chunks that have received data from this source chunk
+    std::vector< int > m_receivedDestinations;
 
     //! Initialize dest mesh solution with background data
     void background();
