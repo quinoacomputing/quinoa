@@ -28,6 +28,8 @@ module transferdetails {
 
     array [1D] TransferDetails {
       entry TransferDetails( CkArrayID p, MeshData d, CkCallback cb );
+      entry void setExpectedDestinations(
+        const std::vector< int >& destinations );
       entry void processCollisions( CProxy_TransferDetails proxy,
                                     int nchares,
                                     int offset,

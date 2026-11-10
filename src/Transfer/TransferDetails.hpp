@@ -64,6 +64,10 @@ class TransferDetails : public CBase_TransferDetails {
                         tk::Fields& u,
                         CkCallback cb );
 
+    //! Set destination chunks expected to request data from this source chunk
+    void setExpectedDestinations(
+      const std::vector< int >& destinations );
+
     //! Process potential collisions in the destination mesh
     void processCollisions( CProxy_TransferDetails proxy,
                             int nchare,
@@ -86,6 +90,7 @@ class TransferDetails : public CBase_TransferDetails {
     //! \param[in,out] p Charm++'s PUP::er serializer object reference
     void pup( PUP::er &p ) override {
       p | m_firstchunk;
+      p | m_expectedDestinations;
     }
     //! \brief Pack/Unpack serialize operator|
     //! \param[in,out] p Charm++'s PUP::er serializer object reference
@@ -109,6 +114,9 @@ class TransferDetails : public CBase_TransferDetails {
     int m_numreceived;
     //! Called once the transfer is complete (m_numsent == m_numreceived)
     CkCallback m_donecb;
+
+    //! Destination chunks expected to request data from this source chunk
+    std::vector< int > m_expectedDestinations;
 
     //! Initialize dest mesh solution with background data
     void background();

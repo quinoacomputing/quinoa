@@ -4,6 +4,7 @@
 #include "TransferDetails.hpp"
 
 #include <cassert>
+#include <set>
 
 namespace exam2m {
 
@@ -107,15 +108,33 @@ M2MTransfer::distributeCollisions(int nColl, Collision* colls)
   //CkPrintf("Collisions found: %i\n", nColl);
   auto first = static_cast<int>(proxyMap[m_destmesh].m_firstchunk);
   auto nchare = static_cast<int>(proxyMap[m_destmesh].m_nchare);
+  auto sourcefirst = static_cast<int>(proxyMap[m_sourcemesh].m_firstchunk);
+  auto nsource = static_cast<int>(proxyMap[m_sourcemesh].m_nchare);
   std::vector<Collision> separated[nchare];
+  std::vector< std::set< int > > expected(
+    static_cast< std::size_t >( nsource ) );
 
   // Separate collisions based on the destination mesh chare they belong to
   for (int i = 0; i < nColl; i++) {
+    int destindex;
+    int sourceindex;
     if (colls[i].A.chunk >= first && colls[i].A.chunk < first + nchare) {
-      separated[static_cast<std::size_t>(colls[i].A.chunk - first)].push_back(colls[i]);
+      destindex = colls[i].A.chunk - first;
+      sourceindex = colls[i].B.chunk - sourcefirst;
     } else {
-      separated[static_cast<std::size_t>(colls[i].B.chunk - first)].push_back(colls[i]);
+      destindex = colls[i].B.chunk - first;
+      sourceindex = colls[i].A.chunk - sourcefirst;
     }
+    separated[static_cast< std::size_t >( destindex )].push_back(colls[i]);
+    expected[static_cast< std::size_t >( sourceindex )].insert(destindex);
+  }
+
+  // Inform source chunks of the destination chunks that will request data
+  for (int i = 0; i < nsource; ++i) {
+    auto I = static_cast< std::size_t >( i );
+    std::vector< int > destinations(
+      expected[I].begin(), expected[I].end() );
+    proxyMap[m_sourcemesh].m_proxy[i].setExpectedDestinations(destinations);
   }
 
   // Send out each list to the destination chares for further processing

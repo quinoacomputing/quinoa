@@ -95,6 +95,17 @@ TransferDetails::setDestPoints(
 }
 
 void
+TransferDetails::setExpectedDestinations(
+  const std::vector< int >& destinations )
+// *****************************************************************************
+//  Set destination chunks expected to request data from this source chunk
+//! \param[in] destinations Destination chunk indices
+// *****************************************************************************
+{
+  m_expectedDestinations = destinations;
+}
+
+void
 TransferDetails::background()
 // *****************************************************************************
 // Initialize dest mesh solution with background data
