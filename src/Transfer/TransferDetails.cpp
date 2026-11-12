@@ -70,6 +70,8 @@ TransferDetails::setSourceTets(
   m_receivedDestinations.clear();
   m_expectedDestinationsReceived = false;
   m_receiptComplete = false;
+  m_preparedDestinations.clear();
+  m_preparedComplete = false;
 
   // Send tetrahedron data to the collision detection library
   collideTets();
@@ -112,6 +114,7 @@ TransferDetails::setExpectedDestinations(
   m_expectedDestinations = destinations;
   m_expectedDestinationsReceived = true;
   updateReceiptCompletion();
+  updatePreparedCompletion();
 }
 
 void
@@ -131,6 +134,33 @@ TransferDetails::destinationReceived( int index )
 }
 
 void
+TransferDetails::destinationPrepared( int index )
+// *****************************************************************************
+//  Record a destination chunk prepared for reverse transfer
+//! \param[in] index Destination chunk index
+// *****************************************************************************
+{
+  if (std::find( m_preparedDestinations.begin(),
+                 m_preparedDestinations.end(), index ) ==
+      m_preparedDestinations.end())
+  {
+    m_preparedDestinations.push_back(index);
+  }
+  updatePreparedCompletion();
+}
+
+void
+TransferDetails::notifySourcesPrepared()
+// *****************************************************************************
+//  Notify source chunks that this destination is prepared
+// *****************************************************************************
+{
+  for (auto source : m_requestedSources) {
+    m_sourceProxy[source].destinationPrepared(thisIndex);
+  }
+}
+
+void
 TransferDetails::updateReceiptCompletion()
 // *****************************************************************************
 //  Update source transfer receipt completion state
@@ -145,6 +175,25 @@ TransferDetails::updateReceiptCompletion()
       return std::find( m_receivedDestinations.begin(),
                         m_receivedDestinations.end(), destination ) !=
              m_receivedDestinations.end();
+    } );
+    // CkPrintf("Recipt complete on char %i? %i\n", thisIndex, m_receiptComplete);
+}
+
+void
+TransferDetails::updatePreparedCompletion()
+// *****************************************************************************
+//  Update source transfer preparation completion state
+// *****************************************************************************
+{
+  m_preparedComplete =
+    m_expectedDestinationsReceived &&
+    m_expectedDestinations.size() == m_preparedDestinations.size() &&
+    std::all_of( m_expectedDestinations.begin(),
+                 m_expectedDestinations.end(),
+                 [this]( int destination ) {
+      return std::find( m_preparedDestinations.begin(),
+                        m_preparedDestinations.end(), destination ) !=
+             m_preparedDestinations.end();
     } );
 }
 

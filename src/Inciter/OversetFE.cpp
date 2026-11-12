@@ -672,6 +672,7 @@ OversetFE::transferSol()
     applySolTransfer(0);
   }
   setTransferFlags(m_ixfer);
+  if (m_ixfer == 1) Disc()->transferPrepared();
   ++m_ixfer;
 
   // Initiate IC transfer (if coupled)

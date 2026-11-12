@@ -31,6 +31,7 @@ module transferdetails {
       entry void setExpectedDestinations(
         const std::vector< int >& destinations );
       entry void destinationReceived( int index );
+      entry void destinationPrepared( int index );
       entry void processCollisions( CProxy_TransferDetails proxy,
                                     int nchares,
                                     int offset,

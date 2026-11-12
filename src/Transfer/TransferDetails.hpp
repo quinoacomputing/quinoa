@@ -71,6 +71,12 @@ class TransferDetails : public CBase_TransferDetails {
     //! Record data received by a destination chunk
     void destinationReceived( int index );
 
+    //! Record a destination chunk prepared for reverse transfer
+    void destinationPrepared( int index );
+
+    //! Notify source chunks that this destination is prepared
+    void notifySourcesPrepared();
+
     //! Process potential collisions in the destination mesh
     void processCollisions( CProxy_TransferDetails proxy,
                             int nchare,
@@ -99,6 +105,8 @@ class TransferDetails : public CBase_TransferDetails {
       p | m_sourceProxy;
       p | m_expectedDestinationsReceived;
       p | m_receiptComplete;
+      p | m_preparedDestinations;
+      p | m_preparedComplete;
     }
     //! \brief Pack/Unpack serialize operator|
     //! \param[in,out] p Charm++'s PUP::er serializer object reference
@@ -141,8 +149,17 @@ class TransferDetails : public CBase_TransferDetails {
     //! True if all expected destinations have acknowledged receipt
     bool m_receiptComplete;
 
+    //! Destination chunks prepared for reverse transfer
+    std::vector< int > m_preparedDestinations;
+
+    //! True if all expected destinations are prepared for reverse transfer
+    bool m_preparedComplete;
+
     //! Update source transfer receipt completion state
     void updateReceiptCompletion();
+
+    //! Update source transfer preparation completion state
+    void updatePreparedCompletion();
 
     //! Initialize dest mesh solution with background data
     void background();

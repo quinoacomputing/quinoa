@@ -129,6 +129,9 @@ class Discretization : public CBase_Discretization {
       std::size_t dirn,
       CkCallback cb );
 
+    //! Notify source chunks that this destination is prepared for reverse transfer
+    void transferPrepared();
+
     //! Solution transfer from background to overset mesh completed (from ExaM2M)
     void to_complete();
 

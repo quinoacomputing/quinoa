@@ -49,6 +49,10 @@ void setDestPoints(CkArrayID p, int index, tk::UnsMesh::Coords* coords, tk::Fiel
   m2mtransferProxy.ckLocalBranch()->setDestPoints(p, index, coords, u, cb);
 }
 
+void destinationPrepared(CkArrayID p, int index) {
+  m2mtransferProxy.ckLocalBranch()->destinationPrepared(p, index);
+}
+
 LibMain::LibMain(CkArgMsg* msg) {
   delete msg;
   m2mtransferProxy = CProxy_M2MTransfer::ckNew();
@@ -93,6 +97,13 @@ void M2MTransfer::setSourceTets(CkArrayID p, int index, std::vector< std::size_t
   TransferDetails* w = proxyMap[m_sourcemesh].m_proxy[index].ckLocal();
   assert(w);
   w->setSourceTets(inpoel, coords, u);
+}
+
+void M2MTransfer::destinationPrepared(CkArrayID p, int index) {
+  auto mesh = static_cast<std::size_t>(CkGroupID(p).idx);
+  TransferDetails* w = proxyMap[mesh].m_proxy[index].ckLocal();
+  assert(w);
+  w->notifySourcesPrepared();
 }
 
 void

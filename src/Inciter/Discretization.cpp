@@ -375,6 +375,20 @@ Discretization::transfer(
   m_ndst = 0;
 }
 
+void
+Discretization::transferPrepared()
+// *****************************************************************************
+//  Notify source chunks that this destination is prepared for reverse transfer
+// *****************************************************************************
+{
+  for (const auto& t : m_mytransfer) {
+    if (m_meshid == t.dst) {
+      exam2m::destinationPrepared(thisProxy, thisIndex);
+      break;
+    }
+  }
+}
+
 void Discretization::to_complete()
 // *****************************************************************************
 //! Solution transfer from background to overset mesh completed (from ExaM2M)
