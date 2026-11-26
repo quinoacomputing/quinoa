@@ -1057,7 +1057,7 @@ Refiner::writeMesh( const std::string& basefilename,
   // Output mesh
   m_meshwriter[ CkNodeFirst( CkMyNode() ) ].
     write( m_meshid, /*meshoutput = */ true, /*fieldoutput = */ true, itr, 1, t,
-           thisIndex, basefilename, m_inpoel, m_coord, m_bface,
+           thisIndex, m_nchare, basefilename, m_inpoel, m_coord, m_bface,
            tk::remap(m_bnode,m_lid), tk::remap(m_triinpoel,m_lid),
            elemfieldnames, nodefieldnames, {}, {}, elemfields, nodefields, {},
            {}, {}, c );

@@ -60,6 +60,7 @@ class MeshWriter : public CBase_MeshWriter {
                 uint64_t itf,
                 tk::real time,
                 int chareid,
+                int nchare,
                 const std::string& basefilename,
                 const std::vector< std::size_t >& inpoel,
                 const UnsMesh::Coords& coord,

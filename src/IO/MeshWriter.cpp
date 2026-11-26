@@ -64,6 +64,7 @@ MeshWriter::write(
   uint64_t itf,
   tk::real time,
   int chareid,
+  int nchare,
   const std::string& basefilename,
   const std::vector< std::size_t >& inpoel,
   const UnsMesh::Coords& coord,
@@ -90,6 +91,9 @@ MeshWriter::write(
 //! \param[in] itf Field output iteration count
 //! \param[in] time Physical time this at this field output dump
 //! \param[in] chareid The chare id the write-to-file request is coming from
+//! \param[in] nchare Total number of chares of this mesh. It is set here, from
+//!   the writing chare, because nothing orders this request after the
+//!   broadcast of nchare() from Transporter.
 //! \param[in] basefilename String to use as the base of the filename
 //! \param[in] inpoel Mesh connectivity for the mesh chunk to be written with
 //!   local ids
@@ -114,6 +118,9 @@ MeshWriter::write(
 //! \param[in] c Function to continue with after the write
 // *****************************************************************************
 {
+  Assert( meshid < m_nchare.size(), "Size mismatch" );
+  m_nchare[ meshid ] = nchare;
+
   if (!m_benchmark) {
 
     // Generate filenames for volume and surface field output
