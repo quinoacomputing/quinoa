@@ -366,9 +366,9 @@ struct HLLCMultiMat {
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt((aTnl[k][0]*aTnl[k][0]
-                                +aTnl[k][1]*aTnl[k][1]
-                                +aTnl[k][2]*aTnl[k][2])));
+        flx.push_back(-(aTnl[k][0]*fn[0]
+                       +aTnl[k][1]*fn[1]
+                       +aTnl[k][2]*fn[2]));
       // Store Riemann velocity
       flx.push_back((vnl[0]+wn));
       for (std::size_t k=0; k<nmat; ++k) {
@@ -420,9 +420,9 @@ struct HLLCMultiMat {
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt(aTnlStar[k][0]*aTnlStar[k][0]
-                               +aTnlStar[k][1]*aTnlStar[k][1]
-                               +aTnlStar[k][2]*aTnlStar[k][2]));
+        flx.push_back(-(aTnlStar[k][0]*fn[0]
+                       +aTnlStar[k][1]*fn[1]
+                       +aTnlStar[k][2]*fn[2]));
       // Store Riemann velocity
       flx.push_back(Sm+wn);
       for (std::size_t k=0; k<nmat; ++k) {
@@ -474,9 +474,9 @@ struct HLLCMultiMat {
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt(aTnrStar[k][0]*aTnrStar[k][0]
-                               +aTnrStar[k][1]*aTnrStar[k][1]
-                               +aTnrStar[k][2]*aTnrStar[k][2]));
+        flx.push_back(-(aTnrStar[k][0]*fn[0]
+                       +aTnrStar[k][1]*fn[1]
+                       +aTnrStar[k][2]*fn[2]));
       // Store Riemann velocity
       flx.push_back(Sm+wn);
       for (std::size_t k=0; k<nmat; ++k) {
@@ -520,9 +520,9 @@ struct HLLCMultiMat {
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt(aTnr[k][0]*aTnr[k][0]
-                               +aTnr[k][1]*aTnr[k][1]
-                               +aTnr[k][2]*aTnr[k][2]));
+        flx.push_back(-(aTnr[k][0]*fn[0]
+                       +aTnr[k][1]*fn[1]
+                       +aTnr[k][2]*fn[2]));
       // Store Riemann velocity
       flx.push_back(vnr[0]+wn);
       for (std::size_t k=0; k<nmat; ++k) {
