@@ -173,6 +173,30 @@ struct HLLCMultiMat {
     asignnrStar.resize(nmat);
     std::array< tk::real, 3 > TnlStar{{0, 0, 0}}, TnrStar{{0, 0, 0}};
     std::vector< std::array< tk::real, 3 > > aTnlStar, aTnrStar;
+
+    // Solid volume fraction at the face. Shear coupling between the two
+    // sides is only physical where a solid carries shear, so fade it out
+    // in fluid-only regions (recovers classical HLLC there).
+    tk::real phiL(0.0), phiR(0.0);
+    for (std::size_t k=0; k<nmat; ++k)
+      if (solidx[k] > 0) {
+        phiL += u[0][volfracIdx(nmat,k)];
+        phiR += u[1][volfracIdx(nmat,k)];
+      }
+    const auto phi = std::min(1.0, std::max(phiL, phiR));
+
+    // Mixture tangential star velocities from the mixture jump conditions
+    // (Ndanou et al. 2015, Sec. 5.1.1): m(v* - v) = sigma* - sigma
+    const auto mL = rhol*(vnl[0]-Sl);
+    const auto mR = rhor*(vnr[0]-Sr);
+    std::array< tk::real, 3 > vnStarL{{Sm, 0.0, 0.0}}, vnStarR{{Sm, 0.0, 0.0}};
+    for (std::size_t i=1; i<3; ++i) {
+      const auto sigStar = phi * ( mL*signnr[i][0] - mR*signnl[i][0]
+                                 + mL*mR*(vnl[i]-vnr[i]) ) / (mL-mR);
+      vnStarL[i] = vnl[i] + (sigStar - signnl[i][0]) / mL;
+      vnStarR[i] = vnr[i] + (sigStar - signnr[i][0]) / mR;
+    }
+
     for (std::size_t k=0; k<nmat; ++k) {
       for (std::size_t i=0; i<3; ++i)
         for (std::size_t j=0; j<3; ++j)
@@ -191,22 +215,10 @@ struct HLLCMultiMat {
 
       for (std::size_t i=1; i<3; ++i)
       {
-        asignnlStar[k][i][0] =
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]*asignnr[k][i][0]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]*asignnl[k][i][0]
-          + (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          * (Sm-Sr)*u[1][densityIdx(nmat,k)]
-          * (vnl[i]-vnr[i]) ) /
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]);
-        asignnrStar[k][i][0] =
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]*asignnr[k][i][0]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]*asignnl[k][i][0]
-          + (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          * (Sm-Sr)*u[1][densityIdx(nmat,k)]
-          * (vnl[i]-vnr[i]) ) /
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]);
+        asignnlStar[k][i][0] = asignnl[k][i][0]
+          + u[0][densityIdx(nmat,k)]*(vnl[0]-Sl)*(vnStarL[i]-vnl[i]);
+        asignnrStar[k][i][0] = asignnr[k][i][0]
+          + u[1][densityIdx(nmat,k)]*(vnr[0]-Sr)*(vnStarR[i]-vnr[i]);
       }
       // Symmetry
       asignnlStar[k][0][1] = asignnlStar[k][1][0];
@@ -245,15 +257,15 @@ struct HLLCMultiMat {
     // u*_L
     vnlStar[0] = Sm;
     vnlStar[1] = vnl[1]
-      + (signnlStar[1][0] - signnl[1][0]) / (w_l*rhol*(vnl[0]-Sl));
+      + (signnlStar[1][0] - signnl[1][0]) / (rhol*(vnl[0]-Sl));
     vnlStar[2] = vnl[2]
-      + (signnlStar[2][0] - signnl[2][0]) / (w_l*rhol*(vnl[0]-Sl));
+      + (signnlStar[2][0] - signnl[2][0]) / (rhol*(vnl[0]-Sl));
     // u*_R
     vnrStar[0] = Sm;
     vnrStar[1] = vnr[1]
-      + (signnrStar[1][0] - signnr[1][0]) / (w_r*rhor*(vnr[0]-Sr));
+      + (signnrStar[1][0] - signnr[1][0]) / (rhor*(vnr[0]-Sr));
     vnrStar[2] = vnr[2]
-      + (signnrStar[2][0] - signnr[2][0]) / (w_r*rhor*(vnr[0]-Sr));
+      + (signnrStar[2][0] - signnr[2][0]) / (rhor*(vnr[0]-Sr));
 
     auto vlStar = tk::unrotateVector(vnlStar, fn);
     auto vrStar = tk::unrotateVector(vnrStar, fn);
