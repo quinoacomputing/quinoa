@@ -158,21 +158,48 @@ struct HLLCMultiMat {
 
     // Middle-zone (star) variables
     // -------------------------------------------------------------------------
-    // the stress in the star zone is theoretically equivalent when derived
-    // from the left or right state. However, there might be differences
-    // numerically due to truncation etc. Hence two separate evaluations
-    // are used.
+    // The mixture star traction (normal and tangential components in the face
+    // frame) is common to the left and right star zones, and is computed once
+    // (TnStarRot). The per-material partial stresses are not: alpha_k jumps
+    // across the contact, so each side keeps its own asignn{l,r}Star[k].
     std::vector< std::array< std::array< tk::real, 3 >, 3 > >
       asignnlStar, asignnrStar;
-    std::array< std::array< tk::real, 3 >, 3 >
-      signnlStar{{{0,0,0},{0,0,0},{0,0,0}}},
-      signnrStar{{{0,0,0},{0,0,0},{0,0,0}}};
-    std::array< std::array< tk::real, 3 >, 3 >
-      siglStar{{{0,0,0},{0,0,0},{0,0,0}}}, sigrStar{{{0,0,0},{0,0,0},{0,0,0}}};
     asignnlStar.resize(nmat);
     asignnrStar.resize(nmat);
-    std::array< tk::real, 3 > TnlStar{{0, 0, 0}}, TnrStar{{0, 0, 0}};
     std::vector< std::array< tk::real, 3 > > aTnlStar, aTnrStar;
+
+    // Solid volume fraction at the face. Shear coupling between the two
+    // sides is only physical where a solid carries shear, so fade it out
+    // in fluid-only regions (recovers classical HLLC there).
+    tk::real phiL(0.0), phiR(0.0);
+    for (std::size_t k=0; k<nmat; ++k)
+      if (solidx[k] > 0) {
+        phiL += u[0][volfracIdx(nmat,k)];
+        phiR += u[1][volfracIdx(nmat,k)];
+      }
+    const auto phi = std::min(1.0, std::max(phiL, phiR));
+
+    // Mixture tangential star velocities from the mixture jump conditions
+    // (Ndanou et al. 2015, Sec. 5.1.1): m(v* - v) = sigma* - sigma
+    const auto mL = rhol*(vnl[0]-Sl);
+    const auto mR = rhor*(vnr[0]-Sr);
+    std::array< tk::real, 3 > vnlStar{{Sm, 0.0, 0.0}}, vnrStar{{Sm, 0.0, 0.0}};
+    // Mixture star traction in the face frame: normal component from the
+    // left jump condition (equal to the right one by definition of Sm), and
+    // tangential components from the shear coupling
+    std::array< tk::real, 3 > TnStarRot{{
+      signnl[0][0] - rhol*(Sl-vnl[0])*(Sm-vnl[0]), 0.0, 0.0 }};
+    for (std::size_t i=1; i<3; ++i) {
+      const auto sigStar = phi * ( mR*signnl[i][0]
+                                 - mL*signnr[i][0]
+                                 + mL*mR*(vnr[i]-vnl[i]))
+                                 / (mR-mL);
+      TnStarRot[i] = sigStar;
+      vnlStar[i] = vnl[i] + (sigStar - signnl[i][0]) / mL;
+      vnrStar[i] = vnr[i] + (sigStar - signnr[i][0]) / mR;
+    }
+    const auto TnStar = tk::unrotateVector(TnStarRot, fn);
+
     for (std::size_t k=0; k<nmat; ++k) {
       for (std::size_t i=0; i<3; ++i)
         for (std::size_t j=0; j<3; ++j)
@@ -191,22 +218,10 @@ struct HLLCMultiMat {
 
       for (std::size_t i=1; i<3; ++i)
       {
-        asignnlStar[k][i][0] =
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]*asignnr[k][i][0]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]*asignnl[k][i][0]
-          + (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          * (Sm-Sr)*u[1][densityIdx(nmat,k)]
-          * (vnl[i]-vnr[i]) ) /
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]);
-        asignnrStar[k][i][0] =
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]*asignnr[k][i][0]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]*asignnl[k][i][0]
-          + (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          * (Sm-Sr)*u[1][densityIdx(nmat,k)]
-          * (vnl[i]-vnr[i]) ) /
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]);
+        asignnlStar[k][i][0] = asignnl[k][i][0]
+          + u[0][densityIdx(nmat,k)]*(vnl[0]-Sl)*(vnlStar[i]-vnl[i]);
+        asignnrStar[k][i][0] = asignnr[k][i][0]
+          + u[1][densityIdx(nmat,k)]*(vnr[0]-Sr)*(vnrStar[i]-vnr[i]);
       }
       // Symmetry
       asignnlStar[k][0][1] = asignnlStar[k][1][0];
@@ -214,46 +229,14 @@ struct HLLCMultiMat {
       asignnrStar[k][0][1] = asignnrStar[k][1][0];
       asignnrStar[k][0][2] = asignnrStar[k][2][0];
 
-      for (std::size_t i=0; i<3; ++i)
-        for (std::size_t j=0; j<3; ++j)
-        {
-          signnlStar[i][j] += asignnlStar[k][i][j];
-          signnrStar[i][j] += asignnrStar[k][i][j];
-        }
-
-      auto asiglStar = tk::unrotateTensor(asignnlStar[k], fn);
-      auto asigrStar = tk::unrotateTensor(asignnrStar[k], fn);
-      for (std::size_t i=0; i<3; ++i)
-        for (std::size_t j=0; j<3; ++j)
-        {
-          siglStar[i][j] += asiglStar[i][j];
-          sigrStar[i][j] += asigrStar[i][j];
-        }
-      aTnlStar.push_back(tk::matvec(asiglStar, fn));
-      aTnrStar.push_back(tk::matvec(asigrStar, fn));
-      for (std::size_t i=0; i<3; ++i)
-      {
-        TnlStar[i] += aTnlStar[k][i];
-        TnrStar[i] += aTnrStar[k][i];
-      }
+      aTnlStar.push_back(
+        tk::matvec(tk::unrotateTensor(asignnlStar[k], fn), fn));
+      aTnrStar.push_back(
+        tk::matvec(tk::unrotateTensor(asignnrStar[k], fn), fn));
     }
 
     auto w_l = (vnl[0]-Sl)/(Sm-Sl);
     auto w_r = (vnr[0]-Sr)/(Sm-Sr);
-
-    std::array< tk::real, 3 > vnlStar, vnrStar;
-    // u*_L
-    vnlStar[0] = Sm;
-    vnlStar[1] = vnl[1]
-      + (signnlStar[1][0] - signnl[1][0]) / (w_l*rhol*(vnl[0]-Sl));
-    vnlStar[2] = vnl[2]
-      + (signnlStar[2][0] - signnl[2][0]) / (w_l*rhol*(vnl[0]-Sl));
-    // u*_R
-    vnrStar[0] = Sm;
-    vnrStar[1] = vnr[1]
-      + (signnrStar[1][0] - signnr[1][0]) / (w_r*rhor*(vnr[0]-Sr));
-    vnrStar[2] = vnr[2]
-      + (signnrStar[2][0] - signnr[2][0]) / (w_r*rhor*(vnr[0]-Sr));
 
     auto vlStar = tk::unrotateVector(vnlStar, fn);
     auto vrStar = tk::unrotateVector(vnrStar, fn);
@@ -385,7 +368,7 @@ struct HLLCMultiMat {
 
       for (std::size_t idir=0; idir<3; ++idir)
        flx[momentumIdx(nmat, idir)] =
-         ulStarPhysical[idir] * rholStar * Sm - TnlStar[idir];
+         ulStarPhysical[idir] * rholStar * Sm - TnStar[idir];
 
       for (std::size_t k=0; k<nmat; ++k) {
         flx[volfracIdx(nmat, k)] = uStar[0][volfracIdx(nmat, k)] * Sm;
@@ -439,7 +422,7 @@ struct HLLCMultiMat {
 
       for (std::size_t idir=0; idir<3; ++idir)
         flx[momentumIdx(nmat, idir)] =
-          urStarPhysical[idir] * rhorStar * Sm - TnrStar[idir];
+          urStarPhysical[idir] * rhorStar * Sm - TnStar[idir];
 
       for (std::size_t k=0; k<nmat; ++k) {
         flx[volfracIdx(nmat, k)] = uStar[1][volfracIdx(nmat, k)] * Sm;
