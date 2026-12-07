@@ -14,6 +14,7 @@
 #define LoadDistributor_h
 
 #include <cstdint>
+#include <vector>
 
 #include "Types.hpp"
 
@@ -26,6 +27,13 @@ linearLoadDistributor( tk::real virtualization,
                        int npe,
                        uint64_t& chunksize,
                        uint64_t& remainder );
+
+//! Compute linear load distributions for separately partitioned loads
+std::vector< uint64_t >
+linearLoadDistributor( tk::real virtualization,
+                       const std::vector< uint64_t >& loads,
+                       int npe,
+                       uint64_t& chunksize );
 
 } // tk::
 

@@ -90,4 +90,47 @@ linearLoadDistributor( real virtualization,
   return nchare;
 }
 
+std::vector< uint64_t >
+linearLoadDistributor( real virtualization,
+                       const std::vector< uint64_t >& loads,
+                       int npe,
+                       uint64_t& chunksize )
+// *****************************************************************************
+//  Overload of the above function to handle multiple independent loads and
+//  calculate nchare for each, based on a chunksize derived from total, summed
+//  load
+//! \param[in] virtualization Degree of virtualization [0.0...1.0]
+//! \param[in] loads Separately partitioned loads
+//! \param[in] npe Number of processing elements to distribute the load to
+//! \param[in,out] chunksize Common target work-unit size
+//! \return Number of work units for each input load
+//! \details Computes a common work-unit size from the total load. Each input
+//!   load is then assigned the positive integer number of work units whose
+//!   average size is closest to that common target.
+// *****************************************************************************
+{
+  // calculate total summed load
+  uint64_t total{0};
+  for (auto load : loads) {
+    total += load;
+  }
+
+  // Get chunksize/remainder from total
+  uint64_t remainder;
+  linearLoadDistributor( virtualization, total, npe, chunksize, remainder );
+
+  // Return vector of number of chares corresponding to number of loads
+  std::vector< uint64_t > nchare;
+  nchare.reserve( loads.size() );
+  for (auto load : loads) {
+    auto count = load / chunksize;
+    const auto rem = load % chunksize;
+    if (rem >= chunksize - rem) ++count;
+    if (count == 0) count = 1;
+    nchare.push_back( count );
+  }
+
+  return nchare;
+}
+
 } // tk::
