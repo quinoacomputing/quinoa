@@ -209,12 +209,11 @@ Partitioner::partition( int nchare )
 //  Partition the computational mesh into a number of chares
 //! \param[in] nchare Number of parts the mesh will be partitioned into
 //! \details This function calls the mesh partitioner to partition the mesh. The
-//!   number of partitions equals the number nchare argument which must be no
-//!   lower than the number of compute nodes.
+//!   number of partitions equals the number nchare argument which must be
+//!   positive.
 // *****************************************************************************
 {
-  Assert( nchare >= CkNumNodes(), "Number of chares must not be lower than the "
-                                  "number of compute nodes" );
+  Assert( nchare > 0, "Number of chares must be a positive number" );
 
   // Generate element IDs for Zoltan
   std::vector< long long > gelemid( m_ginpoel.size()/4 );
@@ -315,8 +314,15 @@ Partitioner::node( int id ) const
 // *****************************************************************************
 {
   Assert( m_nchare > 0, "Number of chares must be a positive number" );
-  auto p = id / (m_nchare / CkNumNodes());
-  if (p >= CkNumNodes()) p = CkNumNodes()-1;
+  Assert( id >= 0 && id < m_nchare, "Chare ID indexing out" );
+
+  const auto chunksize = m_nchare / CkNumNodes();
+  auto p = id;
+  if (chunksize > 0) {
+    p = id / chunksize;
+    if (p >= CkNumNodes()) p = CkNumNodes()-1;
+  }
+
   Assert( p < CkNumNodes(), "Assigning to nonexistent node" );
   return p;
 }
@@ -351,7 +357,7 @@ Partitioner::refine()
 
     for (int c=0; c<dist[1]; ++c) {
       // compute chare ID
-      auto cid = CkMyNode() * dist[0] + c;
+      auto cid = dist[0] + c;
 
       Assert(tk::cref_find(m_chinpoel,cid).size()/4 ==
         tk::cref_find(m_chelemblockid,cid).size(),
@@ -576,7 +582,7 @@ Partitioner::distribute( std::unordered_map< int, MeshData >&& mesh )
 
   // Extract mesh data whose chares are on ("owned by") this compute node
   for (int c=0; c<dist[1]; ++c) {
-    auto chid = CkMyNode() * dist[0] + c; // compute owned chare ID
+    auto chid = dist[0] + c;              // compute owned chare ID
     const auto it = mesh.find( chid );    // attempt to find its mesh data
     if (it != end(mesh)) {                // if found
       // Store own tetrahedron connectivity
@@ -661,21 +667,29 @@ Partitioner::distribution( int npart ) const
 // *****************************************************************************
 //  Compute chare (partition) distribution
 //! \param[in] npart Total number of chares (partitions) to distribute
-//! \return Chunksize, i.e., number of chares per all compute nodes except the
-//!   last one, and the number of chares for this compute node.
+//! \return First chare ID and number of chares owned by this compute node.
 //! \details Chare ids are distributed to compute nodes in a linear continguous
-//!   order with the last compute node taking the remainder if the number of
-//!   compute nodes is not divisible by the number chares. For example, if
-//!   nchare=7 and nnode=3, the chare distribution is node0: 0 1, node1: 2 3,
-//!   and node2: 4 5 6. As a result of this distribution, all compute nodes will
-//!   have their chare-categorized element connectivity filled with the global
-//!   mesh node IDs associated to the Charm++ chare IDs each compute node owns.
+//!   order. If the number of chares is smaller than the number of compute
+//!   nodes, the first chares are assigned one per compute node and the
+//!   remaining nodes own no chares. Otherwise, the last compute node takes the
+//!   remainder. For example, if nchare=7 and nnode=3, the chare distribution is
+//!   node0: 0 1, node1: 2 3, and node2: 4 5 6. As a result of this distribution,
+//!   all compute nodes will have their chare-categorized element connectivity
+//!   filled with the global mesh node IDs associated to the Charm++ chare IDs
+//!   each compute node owns.
 // *****************************************************************************
 {
+  if (npart < CkNumNodes()) {
+    auto first = CkMyNode();
+    if (first > npart) first = npart;
+    const auto count = CkMyNode() < npart ? 1 : 0;
+    return {{ first, count }};
+  }
+
   auto chunksize = npart / CkNumNodes();
   auto mynchare = chunksize;
   if (CkMyNode() == CkNumNodes()-1) mynchare += npart % CkNumNodes();
-  return {{ chunksize, mynchare }};
+  return {{ CkMyNode() * chunksize, mynchare }};
 }
 
 Partitioner::~Partitioner()

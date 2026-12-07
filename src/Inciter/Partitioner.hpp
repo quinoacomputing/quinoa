@@ -233,7 +233,7 @@ class Partitioner : public CBase_Partitioner {
     //! Distribute mesh to target compute nodes after mesh partitioning
     void distribute( std::unordered_map< int, MeshData >&& mesh );
 
-    //! Compute chare (partition) distribution across compute nodes
+    //! Compute the first partition and number of partitions owned by this node
     std::array< int, 2 > distribution( int npart ) const;
 
     //! Return nodegroup id for chare id
