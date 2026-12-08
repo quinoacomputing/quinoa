@@ -179,7 +179,7 @@ struct HLLCMultiMat {
       }
     const auto phi = std::min(1.0, std::max(phiL, phiR));
 
-    // Mixture tangential star velocities from the mixture jump conditions
+    // Mixture star velocities from the mixture jump conditions
     // (Ndanou et al. 2015, Sec. 5.1.1): m(v* - v) = sigma* - sigma
     const auto mL = rhol*(vnl[0]-Sl);
     const auto mR = rhor*(vnr[0]-Sr);
@@ -202,18 +202,11 @@ struct HLLCMultiMat {
 
     for (std::size_t k=0; k<nmat; ++k) {
       for (std::size_t i=0; i<3; ++i)
-        for (std::size_t j=0; j<3; ++j)
-        {
-          asignnlStar[k][i][j] = asignnl[k][i][j]
-            + u[0][densityIdx(nmat,k)]*(vnl[0]-Sl)*(vnlStar[i]-vnl[i]);
-          asignnrStar[k][i][j] = asignnr[k][i][j]
-            + u[1][densityIdx(nmat,k)]*(vnr[0]-Sr)*(vnrStar[i]-vnr[i]);
-        }
-
-      // Symmetry
-      for (std::size_t j=1; j<3; ++j) {
-        asignnlStar[k][0][j] = asignnlStar[k][j][0];
-        asignnrStar[k][0][j] = asignnrStar[k][j][0];
+      {
+        asignnlStar[k][i][0] = asignnl[k][i][0]
+          + u[0][densityIdx(nmat,k)]*(vnl[0]-Sl)*(vnlStar[i]-vnl[i]);
+        asignnrStar[k][i][0] = asignnr[k][i][0]
+          + u[1][densityIdx(nmat,k)]*(vnr[0]-Sr)*(vnrStar[i]-vnr[i]);
       }
 
       aTnlStar.push_back(
