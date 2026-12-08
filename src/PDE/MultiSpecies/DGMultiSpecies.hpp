@@ -1513,7 +1513,7 @@ class MultiSpecies {
       // the layout expected by the Riemann solvers
       auto nspec = g_inputdeck.get< tag::multispecies, tag::nspec >();
       // Mixture state
-      Mixture mixgp(nspec, ur, m_mat_blk);
+      Mixture mixgp(nspec, ur, mat_blk);
       // Mixture density
       tk::real rhob = mixgp.get_mix_density();
       // velocity vector
@@ -1524,8 +1524,21 @@ class MultiSpecies {
       int iconv(0);
       auto temperature =
         mixgp.temperature(rhob, vel[0], vel[1], vel[2],
-                          s[multispecies::energyIdx(nspec,0)], m_mat_blk,
-                          iconv, g_inputdeck.get< tag::ic, tag::temperature >());
+                          ur[multispecies::energyIdx(nspec,0)], mat_blk,
+                          iconv, ul.back());
+      // Check for unphysical state and error out with information
+      if (!iconv) {
+        std::cout << "Mixture density:   " << rhob << std::endl;
+	std::cout << "Total energy:      " << ur[multispecies::energyIdx(nspec,0)] << std::endl;
+        std::cout << "Velocity:          " <<
+          vel[0] << ", " << vel[1] << ", " << vel[2] << std::endl;
+
+        Throw( "Newton iteration for temperature failed to converge "
+               " with temperature at final iteration = " +
+               std::to_string(temperature) );
+      }
+      // Clip temperature
+      temperature = constrain_temperature(temperature);
       ur.push_back( temperature );
       return {{ ul, std::move(ur) }};
     }
