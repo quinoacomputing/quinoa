@@ -665,24 +665,27 @@ Transporter::load( std::size_t meshid, std::size_t nelem )
   Assert( meshid < m_nelem.size(), "MeshId indexing out" );
   m_nelem[meshid] = nelem;
 
-  // Compute load distribution given total work (nelem) and user-specified
-  // virtualization
-  uint64_t chunksize, remainder;
-  m_nchare[meshid] = static_cast<int>(
-    tk::linearLoadDistributor(
-       g_inputdeck.get< tag::cmd, tag::virtualization >(),
-       m_nelem[meshid], CkNumPes(), chunksize, remainder ) );
-
-  // Store sum of meshids (across all chares, key) for each meshid (value).
-  // This is used to look up the mesh id after collectives that sum their data.
-  m_meshid[ static_cast<std::size_t>(m_nchare[meshid])*meshid ] = meshid;
-  Assert( meshid < m_nelem.size(), "MeshId indexing out" );
-
-  // Tell the meshwriter for this mesh the total number of its chares
-  m_meshwriter[meshid].nchare( meshid, m_nchare[meshid] );
-
   if (++m_nload == m_nelem.size()) {     // all meshes have been loaded
     m_nload = 0;
+
+    // Compute load distributions for all meshes using a common target size
+    std::vector< uint64_t > loads( begin(m_nelem), end(m_nelem) );
+    uint64_t chunksize;
+    const auto nchare = tk::linearLoadDistributor(
+      g_inputdeck.get< tag::cmd, tag::virtualization >(), loads, CkNumPes(),
+      chunksize );
+
+    for (std::size_t i=0; i<m_nchare.size(); ++i) {
+      m_nchare[i] = static_cast<int>(nchare[i]);
+
+      // Store sum of meshids (across all chares, key) for each meshid (value).
+      // This is used to look up the mesh id after collectives that sum their data.
+      m_meshid[ static_cast<std::size_t>(m_nchare[i])*i ] = i;
+
+      // Tell the meshwriter for this mesh the total number of its chares
+      m_meshwriter[i].nchare( i, m_nchare[i] );
+    }
+
     auto print = printer();
 
     // Start timer measuring preparation of the mesh for partitioning
