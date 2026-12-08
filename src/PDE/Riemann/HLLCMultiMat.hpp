@@ -184,11 +184,11 @@ struct HLLCMultiMat {
     const auto mL = rhol*(vnl[0]-Sl);
     const auto mR = rhor*(vnr[0]-Sr);
     std::array< tk::real, 3 > vnlStar{{Sm, 0.0, 0.0}}, vnrStar{{Sm, 0.0, 0.0}};
-    // Mixture star traction in the face frame: normal component from the
-    // left jump condition (equal to the right one by definition of Sm), and
-    // tangential components from the shear coupling
+    // Mixture star traction in the face frame, (sigma*_11, sigma*_12,
+    // sigma*_13) of Ndanou et al. 2015, Sec. 5.1.1
     std::array< tk::real, 3 > TnStarRot{{
-      signnl[0][0] - rhol*(Sl-vnl[0])*(Sm-vnl[0]), 0.0, 0.0 }};
+      ( mR*signnl[0][0] - mL*signnr[0][0] + mL*mR*(vnr[0]-vnl[0]) )
+        / (mR-mL), 0.0, 0.0 }};
     for (std::size_t i=1; i<3; ++i) {
       const auto sigStar = phi * ( mR*signnl[i][0]
                                  - mL*signnr[i][0]
@@ -207,7 +207,7 @@ struct HLLCMultiMat {
           asignnlStar[k][i][j] = asignnl[k][i][j]
             + u[0][densityIdx(nmat,k)]*(vnl[0]-Sl)*(vnlStar[i]-vnl[i]);
           asignnrStar[k][i][j] = asignnr[k][i][j]
-            + u[1][densityIdx(nmat,k)]*(vnr[0]-Sr)*(vnlStar[i]-vnr[i]);
+            + u[1][densityIdx(nmat,k)]*(vnr[0]-Sr)*(vnrStar[i]-vnr[i]);
         }
 
       // Symmetry
