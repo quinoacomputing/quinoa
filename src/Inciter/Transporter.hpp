@@ -271,7 +271,7 @@ class Transporter : public CBase_Transporter {
     std::vector< std::size_t > m_ncit;
     //! Number of meshes loaded
     std::size_t m_nload;
-    //! Number of meshes that have transferred solution
+    //! Number of destination meshes that have completed forward transfer
     std::size_t m_ntrans;
     //! Number of meshes that have computed their dt
     std::size_t m_ndtmsh;

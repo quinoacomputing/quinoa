@@ -1429,10 +1429,10 @@ Transporter::boxvol( tk::real* meshdata, int n )
 void
 Transporter::solutionTransferred()
 // *****************************************************************************
-// Reduction target broadcasting to Schemes after mesh transfer
+// Reduction target broadcasting to Schemes after forward mesh transfer
 // *****************************************************************************
 {
-  if (++m_ntrans == m_nelem.size()) {    // all meshes have been loaded
+  if (++m_ntrans == m_nelem.size()-1) {
     m_ntrans = 0;
     for (auto& m : m_scheme) m.bcast< Scheme::transferSol >();
   }
