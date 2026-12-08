@@ -1509,9 +1509,24 @@ class MultiSpecies {
     {
       auto ur = Problem::initialize( ncomp, mat_blk, x, y, z, t );
       // initialize() returns only the conserved variables; append the
-      // temperature of the (uniform) background state so that both states have
+      // temperature of the state so that both states have
       // the layout expected by the Riemann solvers
-      ur.push_back( g_inputdeck.get< tag::ic, tag::temperature >() );
+      auto nspec = g_inputdeck.get< tag::multispecies, tag::nspec >();
+      // Mixture state
+      Mixture mixgp(nspec, ur, m_mat_blk);
+      // Mixture density
+      tk::real rhob = mixgp.get_mix_density();
+      // velocity vector
+      std::array< tk::real, 3 >
+        vel{ ur[multispecies::momentumIdx(nspec, 0)]/rhob,
+             ur[multispecies::momentumIdx(nspec, 1)]/rhob,
+             ur[multispecies::momentumIdx(nspec, 2)]/rhob };
+      int iconv(0);
+      auto temperature =
+        mixgp.temperature(rhob, vel[0], vel[1], vel[2],
+                          s[multispecies::energyIdx(nspec,0)], m_mat_blk,
+                          iconv, g_inputdeck.get< tag::ic, tag::temperature >());
+      ur.push_back( temperature );
       return {{ ul, std::move(ur) }};
     }
 
