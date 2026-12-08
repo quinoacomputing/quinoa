@@ -1534,7 +1534,7 @@ class MultiSpecies {
           vel[0] << ", " << vel[1] << ", " << vel[2] << std::endl;
 
         Throw( "Newton iteration for temperature failed to converge "
-               " with temperature at final iteration = " +
+               "at Dirichlet BD with temperature at final iteration = " +
                std::to_string(temperature) );
       }
       // Clip temperature
