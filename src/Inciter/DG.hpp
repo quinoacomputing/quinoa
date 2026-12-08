@@ -42,6 +42,12 @@ namespace inciter {
 class DG : public CBase_DG {
 
   public:
+
+    //! Available IMEX Runge-Kutta schemes
+    enum class IMEXRKScheme {
+      CB3a,
+      CB3d
+    };
     #if defined(__clang__)
       #pragma clang diagnostic push
       #pragma clang diagnostic ignored "-Wunused-parameter"
@@ -162,6 +168,7 @@ class DG : public CBase_DG {
       const std::set< std::size_t >& removedNodes,
       const std::unordered_map< std::size_t, std::size_t >& amrNodeMap,
       const tk::NodeCommMap& nodeCommMap,
+      const tk::EdgeCommMap& edgeCommMap,
       const std::map< int, std::vector< std::size_t > >& bface,
       const std::map< int, std::vector< std::size_t > >& bnode,
       const std::vector< std::size_t >& triinpoel,
@@ -197,14 +204,17 @@ class DG : public CBase_DG {
     //! (no-op)
     void advance( tk::real, std::array< tk::real, 6 > ) {}
 
+    //! Set the new time step size and proceed to the stage solve
+    void dtDone( tk::real newdt );
+
     //! Initialize the linear solver via the interface BiCG::init()
-    void initializeLinearSystem( tk::real newdt );
+    void initializeLinearSystem();
 
     //! Solve the linear system via the interface BiCG::solve()
     void solveLinearSystem();
 
     //! Compute right hand side and solve system
-    void solve( tk::real newdt );
+    void solve();
 
     //! Evaluate whether to continue with next time step
     void step();
@@ -235,17 +245,23 @@ class DG : public CBase_DG {
       p | m_p;
       p | m_geoElemk;
       p | m_geoElemn;
+      p | m_geoElemc;
+      p | m_coordc;
       p | m_mtInv;
       p | m_rhs;
-      p | m_rhsprev;
       p | m_stiffrhs;
-      p | m_stiffrhsprev;
+      p | m_imex_x;
+      p | m_imex_y;
+      p | m_imex_zim;
+      p | m_imex_maxiter;
+      p | m_imex_activeElem;
       p | m_stiffEqIdx;
       p | m_nonStiffEqIdx;
       p | m_nstiffeq;
       p | m_nnonstiffeq;
       p | m_npoin;
       p | m_diag;
+      p | m_imexrk_scheme;
       p | m_nstage;
       p | m_stage;
       p | m_stiffSolverMode;
@@ -318,14 +334,26 @@ class DG : public CBase_DG {
     tk::Fields m_geoElemk;
     //! Element geometry array at the previous time step
     tk::Fields m_geoElemn;
+    //! \brief Receive buffer for communicated ALE ghost-element geometry,
+    //!   keyed by local ghost-element id
+    std::unordered_map< std::size_t, std::vector< tk::real > > m_geoElemc;
+    //! \brief Receive buffer for communicated ALE ghost-node coordinates,
+    //!   keyed by local ghost-node id
+    std::unordered_map< std::size_t, std::array< tk::real, 3 > > m_coordc;
     //! Vector of right-hand side
     tk::Fields m_rhs;
-    //! Vector of previous right-hand side values used in the IMEX-RK scheme
-    tk::Fields m_rhsprev;
-    //! Vector of right-hand side for stiff equations
+    //! Vector of stiff right-hand side
     tk::Fields m_stiffrhs;
-    //! Vector of previous right-hand side values for stiff equations
-    tk::Fields m_stiffrhsprev;
+    //! IMEX accumulated solution register
+    tk::Fields m_imex_x;
+    //! IMEX stage-state register
+    tk::Fields m_imex_y;
+    //! IMEX implicit RHS register
+    tk::Fields m_imex_zim;
+    //! IMEX diagnostic for maximum number of iterations
+    std::size_t m_imex_maxiter;
+    //! IMEX diagnostic to flag active elements in IMEX
+    std::vector< std::size_t > m_imex_activeElem;
     //! Vectors that indicates which equations are stiff and non-stiff
     std::vector< std::size_t > m_stiffEqIdx, m_nonStiffEqIdx;
     //! Which stiff-equation residual nonlinear_func() should assemble.
@@ -341,6 +369,8 @@ class DG : public CBase_DG {
     std::size_t m_npoin;
     //! Diagnostics object
     ElemDiagnostics m_diag;
+    //! Selected IMEX Runge-Kutta scheme
+    IMEXRKScheme m_imexrk_scheme;
     //! Total number of Runge-Kutta stages
     std::size_t m_nstage;
     //! Runge-Kutta stage counter
@@ -441,9 +471,6 @@ class DG : public CBase_DG {
     //! Recompute chare-boundary face geometry after ALE ghost updates arrive
     void updateChareBoundaryGeoFace();
 
-    //! Perform ALE mesh update and communicate updated ghost mesh data
-    void ALEComm();
-
     //! Compute boundary point normals for mesh velocity symmetry BCs
     void bnorm();
 
@@ -455,6 +482,15 @@ class DG : public CBase_DG {
 
     //! Compute time step size
     void dt();
+
+    //! Advance only own mesh coordinates and geometry to the next RK stage
+    void moveMesh();
+
+    //! Communicate ALE-updated ghost mesh data
+    void ALEComm();
+
+    //! Complete tasks for stage-completion and continue to the next stage
+    void finishStage();
 
     //! Evaluate whether to continue with next time step stage
     void stage();
@@ -477,8 +513,20 @@ class DG : public CBase_DG {
     //! Start preparing fields for output to file
     void startFieldOutput( CkCallback c );
 
+    //! Parse selected IMEX Runge-Kutta scheme from input
+    IMEXRKScheme imex_scheme_from_input() const;
+
+    //! Return true if selected IMEX scheme is IMEXRKCB3d
+    bool use_imexrkcb3d() const;
+
     //! Perform the Implicit-Explicit Runge-Kutta stage update
     void imex_integrate();
+
+    //! Perform one IMEXRKCB3a stage update
+    void imex_integrate_cb3a();
+
+    //! Perform one IMEXRKCB3d stage update
+    void imex_integrate_cb3d();
 
     //! Perform the operator-split plasticity relaxation substep
     void plasticity_split_integrate();
@@ -486,22 +534,33 @@ class DG : public CBase_DG {
     //! Perform the BDF1 update
     void BDF1_integrate();
 
+    //! Local stiff RHS evaluated at a packed element-local stiff state
+    std::vector< tk::real >
+    compute_stiff_rhs_local( std::size_t e,
+                             const std::vector< tk::real >& x );
+
     //! Perform the point-implicit update
     void point_implicit_integrate();
 
-    //! Non-linear solver using Broyden's method
-    std::vector< tk::real > nonlinear_broyden(std::size_t e,
-                                              std::vector< tk::real > x,
-                                              bool solver_failed );
+    //! Nonlinear residual for one diagonal implicit RK stage
+    std::vector< tk::real >
+    nonlinear_func_stage( std::size_t e,
+                          const std::vector< tk::real >& x,
+                          const std::vector< tk::real >& stage_base,
+                          tk::real aii );
 
-    //! Non-linear solver using Newton's method
-    std::vector< tk::real > nonlinear_newton(std::size_t e,
-                                             std::vector< tk::real > x,
-                                             bool solver_failed );
+    //! Jacobian for one diagonal implicit RK stage residual
+    std::vector< double >
+    compute_jacobian_stage( std::size_t e,
+                            const std::vector< tk::real >& x,
+                            tk::real aii );
 
-    //! Non-linear function necessary to integrate with IMEX
-    std::vector< tk::real > nonlinear_func(std::size_t e,
-                                           std::vector< tk::real > x);
+    //! Newton solve for one diagonal implicit RK stage
+    std::vector< tk::real >
+    nonlinear_newton_stage( std::size_t e,
+                            std::vector< tk::real > x,
+                            const std::vector< tk::real >& stage_base,
+                            tk::real aii );
 
     //! Solve element-local implicit system using Newton's method
     bool element_implicit_step(std::size_t e,

@@ -326,12 +326,6 @@ struct HLLCMultiMat {
           ) / (Sm-Sr);
       rhorStar += uStar[1][densityIdx(nmat, k)];
     }
-    for (std::size_t idir=0; idir<3; ++idir) {
-      uStar[0][momentumIdx(nmat, idir)] = w_l*u[0][momentumIdx(nmat, idir)]
-        - (TnlStar[idir] - Tnl[idir])/(Sl-Sm);
-      uStar[1][momentumIdx(nmat, idir)] = w_r*u[1][momentumIdx(nmat, idir)]
-        - (TnrStar[idir] - Tnr[idir])/(Sr-Sm);
-    }
 
     // Numerical fluxes
     // -------------------------------------------------------------------------
@@ -360,9 +354,9 @@ struct HLLCMultiMat {
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt((aTnl[k][0]*aTnl[k][0]
-                                +aTnl[k][1]*aTnl[k][1]
-                                +aTnl[k][2]*aTnl[k][2])));
+        flx.push_back(-(aTnl[k][0]*fn[0]
+                       +aTnl[k][1]*fn[1]
+                       +aTnl[k][2]*fn[2]));
       // Store Riemann velocity
       flx.push_back((vnl[0]+wn));
       for (std::size_t k=0; k<nmat; ++k) {
@@ -391,7 +385,7 @@ struct HLLCMultiMat {
 
       for (std::size_t idir=0; idir<3; ++idir)
        flx[momentumIdx(nmat, idir)] =
-         uStar[0][momentumIdx(nmat, idir)] * Sm - TnlStar[idir];
+         ulStarPhysical[idir] * rholStar * Sm - TnlStar[idir];
 
       for (std::size_t k=0; k<nmat; ++k) {
         flx[volfracIdx(nmat, k)] = uStar[0][volfracIdx(nmat, k)] * Sm;
@@ -414,9 +408,9 @@ struct HLLCMultiMat {
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt(aTnlStar[k][0]*aTnlStar[k][0]
-                               +aTnlStar[k][1]*aTnlStar[k][1]
-                               +aTnlStar[k][2]*aTnlStar[k][2]));
+        flx.push_back(-(aTnlStar[k][0]*fn[0]
+                       +aTnlStar[k][1]*fn[1]
+                       +aTnlStar[k][2]*fn[2]));
       // Store Riemann velocity
       flx.push_back(Sm+wn);
       for (std::size_t k=0; k<nmat; ++k) {
@@ -445,7 +439,7 @@ struct HLLCMultiMat {
 
       for (std::size_t idir=0; idir<3; ++idir)
         flx[momentumIdx(nmat, idir)] =
-          uStar[1][momentumIdx(nmat, idir)] * Sm - TnrStar[idir];
+          urStarPhysical[idir] * rhorStar * Sm - TnrStar[idir];
 
       for (std::size_t k=0; k<nmat; ++k) {
         flx[volfracIdx(nmat, k)] = uStar[1][volfracIdx(nmat, k)] * Sm;
@@ -468,9 +462,9 @@ struct HLLCMultiMat {
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt(aTnrStar[k][0]*aTnrStar[k][0]
-                               +aTnrStar[k][1]*aTnrStar[k][1]
-                               +aTnrStar[k][2]*aTnrStar[k][2]));
+        flx.push_back(-(aTnrStar[k][0]*fn[0]
+                       +aTnrStar[k][1]*fn[1]
+                       +aTnrStar[k][2]*fn[2]));
       // Store Riemann velocity
       flx.push_back(Sm+wn);
       for (std::size_t k=0; k<nmat; ++k) {
@@ -514,9 +508,9 @@ struct HLLCMultiMat {
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt(aTnr[k][0]*aTnr[k][0]
-                               +aTnr[k][1]*aTnr[k][1]
-                               +aTnr[k][2]*aTnr[k][2]));
+        flx.push_back(-(aTnr[k][0]*fn[0]
+                       +aTnr[k][1]*fn[1]
+                       +aTnr[k][2]*fn[2]));
       // Store Riemann velocity
       flx.push_back(vnr[0]+wn);
       for (std::size_t k=0; k<nmat; ++k) {
