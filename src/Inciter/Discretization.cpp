@@ -435,19 +435,14 @@ void Discretization::to_complete()
 void Discretization::from_complete()
 // *****************************************************************************
 //! Solution transfer from overset to background mesh completed (from ExaM2M)
-//! \brief This is called by ExaM2M on the destination mesh when the
-//!   transfer completes. Since this is called only on the destination, we find
-//!   and notify the corresponding source of the completion.
+//! \brief This is called by ExaM2M on the destination mesh when the transfer
+//!   completes. Each destination chare contributes to the reverse-transfer
+//!   completion reduction.
 // *****************************************************************************
 {
-  // Lookup the source disc and notify it of completion
-  for (auto& t : m_transfer) {
-    if (m_meshid == t.src) {
-      m_disc[ t.dst ][ thisIndex ].transfer_complete_from_dest();
-    }
-  }
-
-  m_transfer_complete.send();
+  contribute( sizeof(nullptr), nullptr, CkReduction::nop,
+    CkCallback(CkReductionTarget(Transporter,solutionTransferredBack),
+    m_transporter) );
 }
 
 void Discretization::transfer_complete_from_dest()
