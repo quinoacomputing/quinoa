@@ -460,6 +460,15 @@ void Discretization::transfer_complete_from_dest()
   m_transfer_complete.send();
 }
 
+void Discretization::transfer_complete_from_transporter()
+// *****************************************************************************
+//! Solution transfer completed (from Transporter)
+//! \details Called by the Transporter when a transfer phase is complete.
+// *****************************************************************************
+{
+  m_transfer_complete.send();
+}
+
 void Discretization::transfer_complete()
 // *****************************************************************************
 //! Solution transfer completed (one-way)

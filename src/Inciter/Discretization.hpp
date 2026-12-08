@@ -144,6 +144,9 @@ class Discretization : public CBase_Discretization {
     //! Solution transfer completed (from dest Discretization)
     void transfer_complete_from_dest();
 
+    //! Solution transfer completed (from Transporter)
+    void transfer_complete_from_transporter();
+
     //! Solution transfer completed (one-way)
     void transfer_complete();
 
