@@ -144,9 +144,6 @@ class Discretization : public CBase_Discretization {
     //! Solution transfer completed (from dest Discretization)
     void transfer_complete_from_dest();
 
-    //! Solution transfer completed (from Transporter)
-    void transfer_complete_from_transporter();
-
     //! Solution transfer completed (one-way)
     void transfer_complete();
 
@@ -523,8 +520,8 @@ class Discretization : public CBase_Discretization {
 
     //! Mesh ID
     std::size_t m_meshid;
-    //! \brief Charm++ callback of the function to call after a mesh-to-mesh
-    //!   solution transfer (to-and-fro) is complete
+    //! \brief Charm++ callback of the function to call after the local
+    //!   mesh-to-mesh solution transfer phase can continue
     CkCallback m_transfer_complete;
     //! Callback stored during addRestartedMesh, forwarded by collideRestartDone
     CkCallback m_restartcb;

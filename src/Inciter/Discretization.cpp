@@ -366,11 +366,11 @@ Discretization::transfer(
 //! \param[in,out] u Solution to transfer from/to
 //! \param[in] dirn Direction of solution transfer. 0: from background to
 //!   overset, 1: from overset to background
-//! \param[in] cb Callback to call when back and forth transfers complete.
+//! \param[in] cb Callback to call when the local transfer phase can continue.
 //! \details This function initiates the solution transfer (direction dependent
 //!   on 'dirn') between meshes. It invokes a reduction to Transporter when the
-//!   transfer in one direction is complete (dirn == 0), or calls back the
-//!   'cb' function in Scheme when transfers both directions are complete.
+//!   forward transfer is complete (dirn == 0), or calls back the source after
+//!   it has submitted its reverse transfer data (dirn == 1).
 //!   The function relies on 'dirn' to make this decision.
 // *****************************************************************************
 {
@@ -401,6 +401,7 @@ Discretization::transfer(
     if (fromMesh == m_meshid) {
       //std::cout << "Disc: " << m_meshid << " setting source tets. \n";
       exam2m::setSourceTets( thisProxy, thisIndex, &m_inpoel, &m_coord, u );
+      if (dirn == 1) m_transfer_complete.send();
       ++m_nsrc;
     } else {
       m_nsrc = 0;
@@ -436,13 +437,11 @@ void Discretization::from_complete()
 // *****************************************************************************
 //! Solution transfer from overset to background mesh completed (from ExaM2M)
 //! \brief This is called by ExaM2M on the destination mesh when the transfer
-//!   completes. Each destination chare contributes to the reverse-transfer
-//!   completion reduction.
+//!   completes. The destination chare can continue after it receives all
+//!   requested source data.
 // *****************************************************************************
 {
-  contribute( sizeof(nullptr), nullptr, CkReduction::nop,
-    CkCallback(CkReductionTarget(Transporter,solutionTransferredBack),
-    m_transporter) );
+  m_transfer_complete.send();
 }
 
 void Discretization::transfer_complete_from_dest()
@@ -450,15 +449,6 @@ void Discretization::transfer_complete_from_dest()
 //! Solution transfer completed (from dest Discretization)
 //! \details Called on the source only by the destination when a back and forth
 //!   transfer step completes.
-// *****************************************************************************
-{
-  m_transfer_complete.send();
-}
-
-void Discretization::transfer_complete_from_transporter()
-// *****************************************************************************
-//! Solution transfer completed (from Transporter)
-//! \details Called by the Transporter when a transfer phase is complete.
 // *****************************************************************************
 {
   m_transfer_complete.send();

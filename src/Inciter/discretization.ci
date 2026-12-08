@@ -52,7 +52,6 @@ module discretization {
       entry void to_complete();
       entry void from_complete();
       entry void transfer_complete_from_dest();
-      entry void transfer_complete_from_transporter();
 
       // SDAG code follows. See http://charm.cs.illinois.edu/manuals/html/
       // charm++/manual.html, Sec. "Structured Control Flow: Structured Dagger".

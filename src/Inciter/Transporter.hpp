@@ -197,9 +197,6 @@ class Transporter : public CBase_Transporter {
     //! Reduction target broadcasting to Schemes after mesh transfer
     void solutionTransferred();
 
-    //! Reduction target broadcasting after reverse mesh transfer
-    void solutionTransferredBack();
-
     //! \brief Reduction target that sums up the forces on each mesh and
     //! computes minimum timestep across all meshes
     void collectDtAndForces( CkReductionMsg* advMsg );

@@ -1442,16 +1442,6 @@ Transporter::solutionTransferred()
 }
 
 void
-Transporter::solutionTransferredBack()
-// *****************************************************************************
-// Reduction target broadcasting after reverse mesh transfer
-// *****************************************************************************
-{
-  for (auto& m : m_scheme)
-    m.disc().transfer_complete_from_transporter();
-}
-
-void
 Transporter::collectDtAndForces( CkReductionMsg* advMsg )
 // *****************************************************************************
 // \brief Reduction target that sums up the forces on each mesh and computes
