@@ -1525,7 +1525,7 @@ class MultiSpecies {
       auto temperature =
         mixgp.temperature(rhob, vel[0], vel[1], vel[2],
                           ur[multispecies::energyIdx(nspec,0)], mat_blk,
-                          iconv, ul.back());
+                          iconv, ul[ncomp+multispecies::temperatureIdx(nspec,0)]);
       // Check for unphysical state and error out with information
       if (!iconv) {
         std::cout << "Mixture density:   " << rhob << std::endl;
