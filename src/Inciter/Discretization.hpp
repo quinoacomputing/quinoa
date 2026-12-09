@@ -141,9 +141,6 @@ class Discretization : public CBase_Discretization {
     //! Solution transfer from overset to background mesh completed (from ExaM2M)
     void from_complete();
 
-    //! Solution transfer completed (from dest Discretization)
-    void transfer_complete_from_dest();
-
     //! Solution transfer completed (one-way)
     void transfer_complete();
 

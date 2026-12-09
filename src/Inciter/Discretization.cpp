@@ -449,16 +449,6 @@ void Discretization::from_complete()
   m_transfer_complete.send();
 }
 
-void Discretization::transfer_complete_from_dest()
-// *****************************************************************************
-//! Solution transfer completed (from dest Discretization)
-//! \details Called on the source only by the destination when a back and forth
-//!   transfer step completes.
-// *****************************************************************************
-{
-  m_transfer_complete.send();
-}
-
 void Discretization::transfer_complete()
 // *****************************************************************************
 //! Solution transfer completed (one-way)
