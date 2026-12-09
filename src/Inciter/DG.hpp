@@ -174,6 +174,7 @@ class DG : public CBase_DG {
       const std::set< std::size_t >& removedNodes,
       const std::unordered_map< std::size_t, std::size_t >& amrNodeMap,
       const tk::NodeCommMap& nodeCommMap,
+      const tk::EdgeCommMap& edgeCommMap,
       const std::map< int, std::vector< std::size_t > >& bface,
       const std::map< int, std::vector< std::size_t > >& bnode,
       const std::vector< std::size_t >& triinpoel,
@@ -209,14 +210,17 @@ class DG : public CBase_DG {
     //! (no-op)
     void advance( tk::real, std::array< tk::real, 6 > ) {}
 
+    //! Set the new time step size and proceed to the stage solve
+    void dtDone( tk::real newdt );
+
     //! Initialize the linear solver via the interface BiCG::init()
-    void initializeLinearSystem( tk::real newdt );
+    void initializeLinearSystem();
 
     //! Solve the linear system via the interface BiCG::solve()
     void solveLinearSystem();
 
     //! Compute right hand side and solve system
-    void solve( tk::real newdt );
+    void solve();
 
     //! Evaluate whether to continue with next time step
     void step();
@@ -248,12 +252,13 @@ class DG : public CBase_DG {
       p | m_p;
       p | m_geoElemk;
       p | m_geoElemn;
+      p | m_geoElemc;
+      p | m_coordc;
       p | m_mtInv;
       p | m_rhs;
       p | m_stiffrhs;
       p | m_imex_x;
       p | m_imex_y;
-      p | m_imex_zex;
       p | m_imex_zim;
       p | m_imex_maxiter;
       p | m_imex_activeElem;
@@ -263,10 +268,7 @@ class DG : public CBase_DG {
       p | m_nnonstiffeq;
       p | m_npoin;
       p | m_diag;
-      int imexrk_scheme_int = static_cast< int >( m_imexrk_scheme );
-      p | imexrk_scheme_int;
-      if (p.isUnpacking())
-        m_imexrk_scheme = static_cast< IMEXRKScheme >( imexrk_scheme_int );
+      p | m_imexrk_scheme;
       p | m_nstage;
       p | m_stage;
       p | m_stiffSolverMode;
@@ -341,6 +343,12 @@ class DG : public CBase_DG {
     tk::Fields m_geoElemk;
     //! Element geometry array at the previous time step
     tk::Fields m_geoElemn;
+    //! \brief Receive buffer for communicated ALE ghost-element geometry,
+    //!   keyed by local ghost-element id
+    std::unordered_map< std::size_t, std::vector< tk::real > > m_geoElemc;
+    //! \brief Receive buffer for communicated ALE ghost-node coordinates,
+    //!   keyed by local ghost-node id
+    std::unordered_map< std::size_t, std::array< tk::real, 3 > > m_coordc;
     //! Vector of right-hand side
     tk::Fields m_rhs;
     //! Vector of stiff right-hand side
@@ -349,8 +357,6 @@ class DG : public CBase_DG {
     tk::Fields m_imex_x;
     //! IMEX stage-state register
     tk::Fields m_imex_y;
-    //! IMEX explicit RHS register
-    tk::Fields m_imex_zex;
     //! IMEX implicit RHS register
     tk::Fields m_imex_zim;
     //! IMEX diagnostic for maximum number of iterations
@@ -477,9 +483,6 @@ class DG : public CBase_DG {
     //! Recompute chare-boundary face geometry after ALE ghost updates arrive
     void updateChareBoundaryGeoFace();
 
-    //! Perform ALE mesh update and communicate updated ghost mesh data
-    void ALEComm();
-
     //! Compute boundary point normals for mesh velocity symmetry BCs
     void bnorm();
 
@@ -491,6 +494,15 @@ class DG : public CBase_DG {
 
     //! Compute time step size
     void dt();
+
+    //! Advance only own mesh coordinates and geometry to the next RK stage
+    void moveMesh();
+
+    //! Communicate ALE-updated ghost mesh data
+    void ALEComm();
+
+    //! Complete tasks for stage-completion and continue to the next stage
+    void finishStage();
 
     //! Evaluate whether to continue with next time step stage
     void stage();

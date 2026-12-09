@@ -43,10 +43,12 @@ TransferDetails::TransferDetails( CkArrayID p, MeshData d, CkCallback cb ) :
 //! \param[in] cb Callback to inform application that the library is ready
 // *****************************************************************************
 {
+  //std::cout << "TransferDetails() ctor beginning... " << thisIndex << std::endl;
   CollideRegister(collideHandle, m_firstchunk + thisIndex);
   d.m_proxy = thisProxy;
   m2mtransferProxy.ckLocalBranch()->setMesh( p, d );
   contribute(cb);
+  //std::cout << "TransferDetails() ctor complete. " << thisIndex << std::endl;
 }
 
 void
@@ -123,6 +125,9 @@ TransferDetails::collideVertices()
     prio[nBoxes] = firstchunk;
     ++nBoxes;
   }
+
+  //std::cout << "colliding vertices " << nBoxes << std::endl;
+
   CollideBoxesPrio( collideHandle, firstchunk + thisIndex,
                     static_cast<int>(nBoxes), boxes.data(), prio.data() );
 }
@@ -149,6 +154,9 @@ TransferDetails::collideTets() const
       boxes[i].add(CkVector3d(coord[0][p], coord[1][p], coord[2][p]));
     }
   }
+
+  //std::cout << "colliding tets " << nBoxes << std::endl;
+
   CollideBoxesPrio( collideHandle, firstchunk + thisIndex,
                     static_cast<int>(nBoxes), boxes.data(), prio.data() );
 }
@@ -208,12 +216,15 @@ TransferDetails::processCollisions(
   // Send out the lists of potential collisions to the source mesh chares
   for (int i = 0; i < numchares; i++) {
     auto I = static_cast< std::size_t >( i );
+    if (pColls[I].empty()) continue;
     m_numsent++;
     proxy[i].determineActualCollisions( thisProxy,
                                         thisIndex,
                                         static_cast<int>(pColls[I].size()),
                                         pColls[I].data() );
   }
+
+  if (m_numsent == 0) m_donecb.send();
 }
 
 void
