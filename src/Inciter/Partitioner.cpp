@@ -66,6 +66,7 @@ Partitioner::Partitioner(
   m_elemBlockId(),
   m_ndist( 0 ),
   m_nchare( 0 ),
+  m_peoffset( 0 ),
   m_nface(),
   m_chinpoel(),
   m_chcoordmap(),
@@ -204,10 +205,12 @@ Partitioner::ownBndNodes(
 }
 
 void
-Partitioner::partition( int nchare )
+Partitioner::partition( int nchare, int peoffset )
 // *****************************************************************************
 //  Partition the computational mesh into a number of chares
 //! \param[in] nchare Number of parts the mesh will be partitioned into
+//! \param[in] peoffset Offset into the combined partition sequence used for
+//!   initial placement
 //! \details This function calls the mesh partitioner to partition the mesh. The
 //!   number of partitions equals the number nchare argument which must be
 //!   positive.
@@ -220,6 +223,7 @@ Partitioner::partition( int nchare )
   std::iota( begin(gelemid), end(gelemid), 0 );
 
   m_nchare = nchare;
+  m_peoffset = peoffset;
   const auto alg = g_inputdeck.get< tag::partitioning >();
   const auto che = tk::zoltan::geomPartMesh( alg,
                                              centroids( m_inpoel, m_coord ),
@@ -376,7 +380,8 @@ Partitioner::refine()
                                tk::cref_find(m_chtriinpoel,cid),
                                tk::cref_find(m_chbnode,cid),
                                tk::cref_find(m_chelemblockid,cid),
-                               m_nchare );
+                               m_nchare,
+                               (m_peoffset + cid) % CkNumPes() );
     }
 
   }

@@ -82,7 +82,7 @@ class Partitioner : public CBase_Partitioner {
     #endif
 
     //! Partition the computational mesh into a number of chares
-    void partition( int nchare );
+    void partition( int nchare, int peoffset );
 
     //! Receive mesh associated to chares we own after refinement
     void addMesh( int fromnode,
@@ -124,6 +124,7 @@ class Partitioner : public CBase_Partitioner {
       p | m_elemBlockId;
       p | m_ndist;
       p | m_nchare;
+      p | m_peoffset;
       p | m_nface;
       p | m_nodech;
       p | m_linnodes;
@@ -180,6 +181,8 @@ class Partitioner : public CBase_Partitioner {
     std::size_t m_ndist;
     //! Total number of chares across all compute nodes
     int m_nchare;
+    //! Offset into the combined partition sequence used for initial placement
+    int m_peoffset;
     //! Counters (for each chare owned) for assigning face ids in parallel
     std::unordered_map< int, std::size_t > m_nface;
     //! Chare IDs (value) associated to global mesh node IDs (key)

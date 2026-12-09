@@ -40,7 +40,7 @@ module partitioner {
         const std::map< int, std::vector< std::size_t > >& belem,
         const std::map< int, std::vector< std::size_t > >& faces,
         const std::map< int, std::vector< std::size_t > >& bnode );
-      entry [exclusive] void partition( int nchare );
+      entry [exclusive] void partition( int nchare, int peoffset );
       entry [exclusive] void addMesh(
         int fromnode,
         const std::unordered_map< int,

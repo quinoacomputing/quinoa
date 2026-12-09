@@ -712,7 +712,7 @@ Transporter::load( std::size_t meshid, std::size_t nelem )
       m_nchare[0], m_nchare[0], m_nchare[0], m_nchare[0] }} );
 
     // Partition first mesh
-    m_partitioner[0].partition( m_nchare[0] );
+    m_partitioner[0].partition( m_nchare[0], 0 );
   }
 }
 
@@ -726,7 +726,11 @@ Transporter::partitioned( std::size_t meshid )
   if (++m_npart == m_nelem.size()) {     // all meshes have been partitioned
     m_npart = 0;
   } else { // partition next mesh
-    m_partitioner[meshid+1].partition( m_nchare[meshid+1] );
+    const auto next = meshid + 1;
+    const auto offset = std::accumulate( begin(m_nchare), begin(m_nchare)+next,
+                                         0UL ) % CkNumPes();
+    m_partitioner[next].partition( m_nchare[next],
+                                   static_cast<int>(offset) );
   }
 }
 
