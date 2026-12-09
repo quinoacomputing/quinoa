@@ -66,6 +66,7 @@ Transporter::Transporter() :
   m_ntrans( 0 ),
   m_ndtmsh( 0 ),
   m_dtmsh(),
+  m_force( m_nchare.size() ),
   m_npart( 0 ),
   m_nstat( 0 ),
   m_ndisc( 0 ),
@@ -1470,12 +1471,14 @@ Transporter::collectDtAndForces( CkReductionMsg* advMsg )
   F[4] = *(tk::real*)results[4].data;
   F[5] = *(tk::real*)results[5].data;
   tk::real mindt = *(tk::real*)results[6].data;
+  std::size_t meshid = *(std::size_t*)results[7].data;
 
 #if defined(__clang__)
   #pragma clang diagnostic pop
 #endif
 
   m_dtmsh.push_back(mindt);
+  m_force[meshid] = F;
 
   if (++m_ndtmsh == m_nelem.size()) {    // all meshes have been loaded
     Assert(m_dtmsh.size() == m_nelem.size(), "Incorrect size of dtmsh");
@@ -1489,9 +1492,8 @@ Transporter::collectDtAndForces( CkReductionMsg* advMsg )
     m_ndtmsh = 0;
 
     // broadcast to advance time step
-    for (auto& m : m_scheme) {
-      m.bcast< Scheme::advance >( dt, F );
-    }
+    for (std::size_t i=0; i<m_scheme.size(); ++i)
+      m_scheme[i].bcast< Scheme::advance >( dt, m_force[i] );
   }
 }
 

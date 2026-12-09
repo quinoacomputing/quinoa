@@ -228,6 +228,7 @@ class Transporter : public CBase_Transporter {
       p | m_ntrans;
       p | m_ndtmsh;
       p | m_dtmsh;
+      p | m_force;
       p | m_npart;
       p | m_nstat;
       p | m_ndisc;
@@ -277,6 +278,8 @@ class Transporter : public CBase_Transporter {
     std::size_t m_ndtmsh;
     //! Minimum dt on each mesh (sized at each time step and then emptied)
     std::vector< tk::real > m_dtmsh;
+    //! Surface force and torque (one per mesh)
+    std::vector< std::array< tk::real, 6 > > m_force;
     //! Number of meshes partitioned
     std::size_t m_npart;
     //! Number of mesh statistics computed

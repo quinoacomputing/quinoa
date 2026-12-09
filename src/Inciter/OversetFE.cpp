@@ -1105,8 +1105,9 @@ OversetFE::getForces( tk::real mindt )
       m_u, m_centMass, F );
   }
 
-  // Tuple-reduction for min-dt and sum-F
-  int tupleSize = 7;
+  // Tuple-reduction for min-dt, sum-F, and mesh id
+  int tupleSize = 8;
+  std::size_t meshid = d->MeshId();
   CkReduction::tupleElement advancingData[] = {
     CkReduction::tupleElement (sizeof(tk::real), &F[0], CkReduction::sum_double),
     CkReduction::tupleElement (sizeof(tk::real), &F[1], CkReduction::sum_double),
@@ -1114,7 +1115,9 @@ OversetFE::getForces( tk::real mindt )
     CkReduction::tupleElement (sizeof(tk::real), &F[3], CkReduction::sum_double),
     CkReduction::tupleElement (sizeof(tk::real), &F[4], CkReduction::sum_double),
     CkReduction::tupleElement (sizeof(tk::real), &F[5], CkReduction::sum_double),
-    CkReduction::tupleElement (sizeof(tk::real), &mindt, CkReduction::min_double)
+    CkReduction::tupleElement (sizeof(tk::real), &mindt, CkReduction::min_double),
+    CkReduction::tupleElement (sizeof(std::size_t), &meshid,
+                                CkReduction::max_ulong)
   };
   CkReductionMsg* advMsg =
     CkReductionMsg::buildFromTuple(advancingData, tupleSize);
