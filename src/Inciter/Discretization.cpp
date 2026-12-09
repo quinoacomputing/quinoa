@@ -399,6 +399,11 @@ Discretization::transfer(
     // Pass source and destination meshes to mesh transfer lib (if coupled)
     Assert( m_nsrc < m_mytransfer.size(), "Indexing out of mytransfer[src]" );
     if (fromMesh == m_meshid) {
+      // set which mesh is source and which is transfer
+      if (thisIndex == 0) {
+        exam2m::setTransfer( m_disc[fromMesh].ckGetArrayID(),
+                              m_disc[toMesh].ckGetArrayID() );
+      }
       //std::cout << "Disc: " << m_meshid << " setting source tets. \n";
       exam2m::setSourceTets( thisProxy, thisIndex, &m_inpoel, &m_coord, u );
       if (dirn == 1) m_transfer_complete.send();

@@ -40,6 +40,10 @@ void addMesh(CkArrayID p, int elem, CkCallback cb) {
   m2mtransferProxy[0].addMesh(p, elem, cb);
 }
 
+void setTransfer(CkArrayID source, CkArrayID dest) {
+  m2mtransferProxy[0].setTransfer(source, dest);
+}
+
 void setSourceTets(CkArrayID p, int index, std::vector< std::size_t >* inpoel, tk::UnsMesh::Coords* coords, const tk::Fields& u) {
   m2mtransferProxy.ckLocalBranch()->setSourceTets(p, index, inpoel, coords, u);
 }
@@ -61,7 +65,11 @@ LibMain::LibMain(CkArgMsg* msg) {
 }
 
 
-M2MTransfer::M2MTransfer() : current_chunk(0) {}
+M2MTransfer::M2MTransfer() :
+  current_chunk(0),
+  m_sourcemesh(0),
+  m_destmesh(0),
+  m_transfer_active(false) {}
 
 void M2MTransfer::addMesh(CkArrayID p, int elem, CkCallback cb)
 // *****************************************************************************
@@ -89,6 +97,13 @@ void M2MTransfer::addMesh(CkArrayID p, int elem, CkCallback cb)
     CkAbort("Uhoh...\n");
   }
 }
+
+void M2MTransfer::setTransfer(CkArrayID source, CkArrayID dest) {
+  m_sourcemesh = static_cast<std::size_t>(CkGroupID(source).idx);
+  m_destmesh = static_cast<std::size_t>(CkGroupID(dest).idx);
+  m_transfer_active = true;
+}
+
 void M2MTransfer::setMesh( CkArrayID p, MeshData d ) {
   proxyMap[static_cast<std::size_t>(CkGroupID(p).idx)] = d;
 }
@@ -118,6 +133,7 @@ M2MTransfer::distributeCollisions(int nColl, Collision* colls)
 // *****************************************************************************
 {
   //CkPrintf("Collisions found: %i\n", nColl);
+  if (!m_transfer_active) CkAbort("Active mesh transfer not set\n");
   auto first = static_cast<int>(proxyMap[m_destmesh].m_firstchunk);
   auto nchare = static_cast<int>(proxyMap[m_destmesh].m_nchare);
   std::vector<Collision> separated[nchare];
@@ -141,6 +157,8 @@ M2MTransfer::distributeCollisions(int nColl, Collision* colls)
         static_cast<int>(separated[i].size()),
         separated[i].data() );
   }
+
+  m_transfer_active = false;
 }
 
 #if defined(__clang__)

@@ -14,6 +14,7 @@ void collisionHandler( [[maybe_unused]] void *param,
                         int nColl,
                         Collision *colls );
 void addMesh(CkArrayID p, int elem, CkCallback cb);
+void setTransfer(CkArrayID source, CkArrayID dest);
 void setSourceTets(CkArrayID p, int index, std::vector< std::size_t >* inpoel, tk::UnsMesh::Coords* coords, const tk::Fields& u);
 void setDestPoints(CkArrayID p, int index, tk::UnsMesh::Coords* coords, tk::Fields& u, CkCallback cb);
 
@@ -47,6 +48,7 @@ class M2MTransfer : public CBase_M2MTransfer {
     std::unordered_map<CmiUInt8, MeshData> proxyMap;
     int current_chunk;
     CmiUInt8 m_sourcemesh, m_destmesh;
+    bool m_transfer_active;
 
   public:
 
@@ -65,6 +67,9 @@ class M2MTransfer : public CBase_M2MTransfer {
 
     //! Register mesh with the mesh-to-mesh transfer library
     void addMesh(CkArrayID p, int elem, CkCallback cb);
+
+    //! Set the source and destination meshes for the active transfer
+    void setTransfer(CkArrayID source, CkArrayID dest);
 
     void setMesh(CkArrayID p, MeshData d);
     void setSourceTets(CkArrayID p, int index, std::vector< std::size_t >* inpoel,
