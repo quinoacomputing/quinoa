@@ -1507,7 +1507,40 @@ class MultiSpecies {
                const std::vector< tk::real >& ul, tk::real x, tk::real y,
                tk::real z, tk::real t, const std::array< tk::real, 3 >& )
     {
-      return {{ ul, Problem::initialize( ncomp, mat_blk, x, y, z, t ) }};
+      auto ur = Problem::initialize( ncomp, mat_blk, x, y, z, t );
+      // initialize() returns only the conserved variables; append the
+      // temperature of the state so that both states have
+      // the layout expected by the Riemann solvers
+      auto nspec = g_inputdeck.get< tag::multispecies, tag::nspec >();
+      // Mixture state
+      Mixture mixgp(nspec, ur, mat_blk);
+      // Mixture density
+      tk::real rhob = mixgp.get_mix_density();
+      // velocity vector
+      std::array< tk::real, 3 >
+        vel{ ur[multispecies::momentumIdx(nspec, 0)]/rhob,
+             ur[multispecies::momentumIdx(nspec, 1)]/rhob,
+             ur[multispecies::momentumIdx(nspec, 2)]/rhob };
+      int iconv(0);
+      auto temperature =
+        mixgp.temperature(rhob, vel[0], vel[1], vel[2],
+                          ur[multispecies::energyIdx(nspec,0)], mat_blk,
+                          iconv, ul[ncomp+multispecies::temperatureIdx(nspec,0)]);
+      // Check for unphysical state and error out with information
+      if (!iconv) {
+        std::cout << "Mixture density:   " << rhob << std::endl;
+	std::cout << "Total energy:      " << ur[multispecies::energyIdx(nspec,0)] << std::endl;
+        std::cout << "Velocity:          " <<
+          vel[0] << ", " << vel[1] << ", " << vel[2] << std::endl;
+
+        Throw( "Newton iteration for temperature failed to converge "
+               "at Dirichlet BD with temperature at final iteration = " +
+               std::to_string(temperature) );
+      }
+      // Clip temperature
+      temperature = constrain_temperature(temperature);
+      ur.push_back( temperature );
+      return {{ ul, std::move(ur) }};
     }
 
     // Other boundary condition types that do not depend on "Problem" should be
