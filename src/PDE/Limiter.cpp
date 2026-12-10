@@ -815,7 +815,7 @@ VertexBasedMultiMat_P2(
       }
 
       PositivityLimiting(nmat, 1, mat_blk, ndof, dof_el, ndofel, e,
-        inpoel, coord, fd.Esuel(), U, P, phic_p1, phic_p2, phip_p1, phic_p2);
+        inpoel, coord, fd.Esuel(), U, P, phic_p1, phic_p2, phip_p1, phip_p2);
 
       // limits under which compression is to be performed
       std::vector< std::size_t > matInt(nmat, 0);
