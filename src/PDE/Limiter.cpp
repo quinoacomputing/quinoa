@@ -1098,7 +1098,7 @@ VertexBasedMultiSpecies_P2(
   std::size_t nspec,
   std::vector< std::size_t >& shockmarker )
 // *****************************************************************************
-//  Kuzmin's vertex-based limiter for multi-species DGP2
+//  Kuzmin's vertex-based limiter for multi-species DGP2 and DGP3
 //! \param[in] esup Elements surrounding points
 //! \param[in] inpoel Element connectivity
 //! \param[in] ndofel Vector of local number of degrees of freedom

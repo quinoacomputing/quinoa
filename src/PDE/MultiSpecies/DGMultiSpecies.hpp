@@ -573,7 +573,8 @@ class MultiSpecies {
           m_mat_blk, fd, geoFace, geoElem, coord, flux, solidx, U, P, nspec,
           shockmarker );
       }
-      else if (limiter == ctr::LimiterType::VERTEXBASEDP1 && rdof == 10)
+      else if (limiter == ctr::LimiterType::VERTEXBASEDP1 &&
+        (rdof == 10 || rdof == 20))
       {
         VertexBasedMultiSpecies_P2( esup, inpoel, ndofel, fd.Esuel().size()/4,
           m_mat_blk, fd, geoFace, geoElem, coord, flux, solidx, U, P, nspec,
