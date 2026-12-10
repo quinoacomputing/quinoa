@@ -136,22 +136,8 @@ tk::update_rhs( ncomp_t ncomp,
     auto mark = c*ndof;
     R[mark] += wt * s[c];
 
-    if(ndof > 1)         //DG(P1)
-    {
-      R[mark+1] += wt * s[c] * B[1];
-      R[mark+2] += wt * s[c] * B[2];
-      R[mark+3] += wt * s[c] * B[3];
-
-      if(ndof > 4)      //DG(P2)
-      {
-        R[mark+4] += wt * s[c] * B[4];
-        R[mark+5] += wt * s[c] * B[5];
-        R[mark+6] += wt * s[c] * B[6];
-        R[mark+7] += wt * s[c] * B[7];
-        R[mark+8] += wt * s[c] * B[8];
-        R[mark+9] += wt * s[c] * B[9];
-      }
-    }
+    for (std::size_t i=1; i<ndof; ++i)
+      R[mark+i] += wt * s[c] * B[i];
   }
 }
 
@@ -191,21 +177,7 @@ tk::eval_init( ncomp_t ncomp,
       unk(e, rmark+3) = 0.0;
     }
 
-    if(ndof > 1)          // DG(P1)
-    {
-      unk(e, rmark+1) = R[mark+1] / mass_dubiner[1];
-      unk(e, rmark+2) = R[mark+2] / mass_dubiner[2];
-      unk(e, rmark+3) = R[mark+3] / mass_dubiner[3];
- 
-      if(ndof > 4)        // DG(P2)
-      {
-        unk(e, rmark+4) = R[mark+4] / mass_dubiner[4];
-        unk(e, rmark+5) = R[mark+5] / mass_dubiner[5];
-        unk(e, rmark+6) = R[mark+6] / mass_dubiner[6];
-        unk(e, rmark+7) = R[mark+7] / mass_dubiner[7];
-        unk(e, rmark+8) = R[mark+8] / mass_dubiner[8];
-        unk(e, rmark+9) = R[mark+9] / mass_dubiner[9];
-      }
-    }
+    for (std::size_t i=1; i<ndof; ++i)
+      unk(e, rmark+i) = R[mark+i] / mass_dubiner[i];
   }
 }

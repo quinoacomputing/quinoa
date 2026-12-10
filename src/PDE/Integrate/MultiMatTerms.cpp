@@ -164,6 +164,8 @@ nonConservativeInt( const bool pref,
     {
       if (ndofel[e] > 4)
         eval_dBdx_p2( igp, coordgp, jacInv, dBdx );
+      if (ndofel[e] > 10)
+        eval_dBdx_p3( igp, coordgp, jacInv, dBdx );
 
       // Compute the basis function
       eval_basis( dof_el, coordgp[0][igp], coordgp[1][igp], coordgp[2][igp], B );
@@ -237,7 +239,7 @@ nonConservativeInt( const bool pref,
 
         // Evaluate non-conservative term for volume fraction equation:
         // Here we make an assumption that the derivative of Riemann velocity
-        // times the basis function is constant. Therefore, when P0P1/DGP1/DGP2
+        // times the basis function is constant. Therefore, when DG methods
         // are used for constant velocity problems, the discretization is
         // consistent. However, for a general problem with varying velocity,
         // there will be errors since the said derivative is not constant.
@@ -255,7 +257,7 @@ nonConservativeInt( const bool pref,
           for(std::size_t idof=0; idof<ndofel[e]; ++idof)
             ncf[volfracIdx(nmat, k)][idof] = state[volfracIdx(nmat, k)]
                                            * riemannDeriv[3*nmat+idof][e];
-        } else if (intsharp == 0) {     // If DGP2 without THINC
+        } else if (intsharp == 0) {     // If DGP2/DGP3 without THINC
           // DGP2 is discretized differently than DGP1/FV to guarantee 3rd order
           // convergence for the testcases with uniform and constant velocity.
 

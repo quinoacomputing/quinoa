@@ -105,6 +105,8 @@ tk::volIntViscous(
     {
       if (dof_el > 4)
         eval_dBdx_p2( igp, coordgp, jacInv, dBdx );
+      if (dof_el > 10)
+        eval_dBdx_p3( igp, coordgp, jacInv, dBdx );
 
       // Compute the coordinates of quadrature point at physical domain
       auto gp = eval_gp( igp, coordel, coordgp );
@@ -223,6 +225,8 @@ tk::volInt( std::size_t nmat,
     {
       if (dof_el > 4)
         eval_dBdx_p2( igp, coordgp, jacInv, dBdx );
+      if (dof_el > 10)
+        eval_dBdx_p3( igp, coordgp, jacInv, dBdx );
 
       // Compute the coordinates of quadrature point at physical domain
       auto gp = eval_gp( igp, coordel, coordgp );
@@ -302,28 +306,9 @@ tk::update_rhs( ncomp_t ncomp,
   for (ncomp_t c=0; c<ncomp; ++c)
   {
     auto mark = c*ndof;
-    R(e, mark+1) +=
-      wt * (fl[c][0]*dBdx[0][1] + fl[c][1]*dBdx[1][1] + fl[c][2]*dBdx[2][1]);
-    R(e, mark+2) +=
-      wt * (fl[c][0]*dBdx[0][2] + fl[c][1]*dBdx[1][2] + fl[c][2]*dBdx[2][2]);
-    R(e, mark+3) +=
-      wt * (fl[c][0]*dBdx[0][3] + fl[c][1]*dBdx[1][3] + fl[c][2]*dBdx[2][3]);
-
-    if( ndof_el > 4 )
-    {
-      R(e, mark+4) +=
-        wt * (fl[c][0]*dBdx[0][4] + fl[c][1]*dBdx[1][4] + fl[c][2]*dBdx[2][4]);
-      R(e, mark+5) +=
-        wt * (fl[c][0]*dBdx[0][5] + fl[c][1]*dBdx[1][5] + fl[c][2]*dBdx[2][5]);
-      R(e, mark+6) +=
-        wt * (fl[c][0]*dBdx[0][6] + fl[c][1]*dBdx[1][6] + fl[c][2]*dBdx[2][6]);
-      R(e, mark+7) +=
-        wt * (fl[c][0]*dBdx[0][7] + fl[c][1]*dBdx[1][7] + fl[c][2]*dBdx[2][7]);
-      R(e, mark+8) +=
-        wt * (fl[c][0]*dBdx[0][8] + fl[c][1]*dBdx[1][8] + fl[c][2]*dBdx[2][8]);
-      R(e, mark+9) +=
-        wt * (fl[c][0]*dBdx[0][9] + fl[c][1]*dBdx[1][9] + fl[c][2]*dBdx[2][9]);
-    }
+    for (std::size_t i=1; i<ndof_el; ++i)
+      R(e, mark+i) +=
+        wt * (fl[c][0]*dBdx[0][i] + fl[c][1]*dBdx[1][i] + fl[c][2]*dBdx[2][i]);
   }
 }
 
@@ -354,23 +339,8 @@ tk::update_rhs_src(
   {
     auto mark = c*ndof;
     R(e, mark)   += wt * s[c];
-
-    if ( ndof_el > 1 )
-    {
-      R(e, mark+1) += wt * s[c] * B[1];
-      R(e, mark+2) += wt * s[c] * B[2];
-      R(e, mark+3) += wt * s[c] * B[3];
-
-      if( ndof_el > 4 )
-      {
-        R(e, mark+4) += wt * s[c] * B[4];
-        R(e, mark+5) += wt * s[c] * B[5];
-        R(e, mark+6) += wt * s[c] * B[6];
-        R(e, mark+7) += wt * s[c] * B[7];
-        R(e, mark+8) += wt * s[c] * B[8];
-        R(e, mark+9) += wt * s[c] * B[9];
-      }
-    }
+    for (std::size_t i=1; i<ndof_el; ++i)
+      R(e, mark+i) += wt * s[c] * B[i];
   }
 }
 
@@ -465,6 +435,7 @@ tk::volInt_constP(
     for (std::size_t igp=0; igp<ng; ++igp)
     {
       if (ndof > 4) eval_dBdx_p2( igp, coordgp, jacInv, dBdx );
+      if (ndof > 10) eval_dBdx_p3( igp, coordgp, jacInv, dBdx );
 
       // Compute the coordinates of quadrature point at physical domain
       auto gp = eval_gp( igp, coordel, coordgp );

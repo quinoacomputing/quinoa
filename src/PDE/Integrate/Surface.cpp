@@ -648,39 +648,10 @@ update_rhs_fa( ncomp_t ncomp,
     R(el, mark) -= wt * fl[c];
     R(er, mark) += wt * fl[c];
 
-    if(ndof_l > 1)          //DG(P1)
-    {
-      R(el, mark+1) -= wt * fl[c] * B_l[1];
-      R(el, mark+2) -= wt * fl[c] * B_l[2];
-      R(el, mark+3) -= wt * fl[c] * B_l[3];
-    }
-
-    if(ndof_r > 1)          //DG(P1)
-    {
-      R(er, mark+1) += wt * fl[c] * B_r[1];
-      R(er, mark+2) += wt * fl[c] * B_r[2];
-      R(er, mark+3) += wt * fl[c] * B_r[3];
-    }
-
-    if(ndof_l > 4)          //DG(P2)
-    {
-      R(el, mark+4) -= wt * fl[c] * B_l[4];
-      R(el, mark+5) -= wt * fl[c] * B_l[5];
-      R(el, mark+6) -= wt * fl[c] * B_l[6];
-      R(el, mark+7) -= wt * fl[c] * B_l[7];
-      R(el, mark+8) -= wt * fl[c] * B_l[8];
-      R(el, mark+9) -= wt * fl[c] * B_l[9];
-    }
-
-    if(ndof_r > 4)          //DG(P2)
-    {
-      R(er, mark+4) += wt * fl[c] * B_r[4];
-      R(er, mark+5) += wt * fl[c] * B_r[5];
-      R(er, mark+6) += wt * fl[c] * B_r[6];
-      R(er, mark+7) += wt * fl[c] * B_r[7];
-      R(er, mark+8) += wt * fl[c] * B_r[8];
-      R(er, mark+9) += wt * fl[c] * B_r[9];
-    }
+    for (std::size_t i=1; i<ndof_l; ++i)
+      R(el, mark+i) -= wt * fl[c] * B_l[i];
+    for (std::size_t i=1; i<ndof_r; ++i)
+      R(er, mark+i) += wt * fl[c] * B_r[i];
   }
 
   // Prep for non-conservative terms in multimat

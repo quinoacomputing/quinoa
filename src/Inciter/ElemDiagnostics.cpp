@@ -208,22 +208,8 @@ const
         auto mark = c*rdof;
         auto ugp = u(e, mark);
 
-        if(dofe > 1)
-        {
-          ugp +=  u(e, mark+1) * B[1]
-                + u(e, mark+2) * B[2]
-                + u(e, mark+3) * B[3];
-
-          if(dofe > 4)
-          {
-            ugp +=  u(e, mark+4) * B[4]
-                  + u(e, mark+5) * B[5]
-                  + u(e, mark+6) * B[6]
-                  + u(e, mark+7) * B[7]
-                  + u(e, mark+8) * B[8]
-                  + u(e, mark+9) * B[9];
-          }
-        }
+        for (std::size_t i=1; i<dofe; ++i)
+          ugp += u(e, mark+i) * B[i];
 
         // Compute sum for L2 norm of the numerical solution
         diag[L2SOL][c] += wt * ugp * ugp;

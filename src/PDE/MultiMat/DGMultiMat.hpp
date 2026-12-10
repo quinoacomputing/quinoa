@@ -1177,6 +1177,10 @@ class MultiMat {
       {
         dgp = 2.0;
       }
+      else if (ndof == 20)
+      {
+        dgp = 3.0;
+      }
 
       // Scale smallest dt with CFL coefficient and the CFL is scaled by (2*p+1)
       // where p is the order of the DG polynomial by linear stability theory.

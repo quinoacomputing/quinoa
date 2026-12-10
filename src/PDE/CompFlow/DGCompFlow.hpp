@@ -744,6 +744,18 @@ class CompFlow {
                           + U(el, mark+7) * B_l[7]
                           + U(el, mark+8) * B_l[8]
                           + U(el, mark+9) * B_l[9];
+
+            if(ndofel[el] > 10)         //DG(P3)
+              ugp[0][c] +=  U(el, mark+10) * B_l[10]
+                          + U(el, mark+11) * B_l[11]
+                          + U(el, mark+12) * B_l[12]
+                          + U(el, mark+13) * B_l[13]
+                          + U(el, mark+14) * B_l[14]
+                          + U(el, mark+15) * B_l[15]
+                          + U(el, mark+16) * B_l[16]
+                          + U(el, mark+17) * B_l[17]
+                          + U(el, mark+18) * B_l[18]
+                          + U(el, mark+19) * B_l[19];
           }
 
           rho = ugp[0][0];
@@ -805,6 +817,18 @@ class CompFlow {
                             + U(eR, mark+7) * B_r[7]
                             + U(eR, mark+8) * B_r[8]
                             + U(eR, mark+9) * B_r[9];
+
+              if(ndofel[eR] > 10)        //DG(P3)
+                ugp[1][c] +=  U(eR, mark+10) * B_r[10]
+                            + U(eR, mark+11) * B_r[11]
+                            + U(eR, mark+12) * B_r[12]
+                            + U(eR, mark+13) * B_r[13]
+                            + U(eR, mark+14) * B_r[14]
+                            + U(eR, mark+15) * B_r[15]
+                            + U(eR, mark+16) * B_r[16]
+                            + U(eR, mark+17) * B_r[17]
+                            + U(eR, mark+18) * B_r[18]
+                            + U(eR, mark+19) * B_r[19];
             }
 
             rho = ugp[1][0];
@@ -839,6 +863,10 @@ class CompFlow {
         else if (ndofel[e] == 10)
         {
           dgp = 2.0;
+        }
+        else if (ndofel[e] == 20)
+        {
+          dgp = 3.0;
         }
 
         // Scale smallest dt with CFL coefficient and the CFL is scaled by (2*p+1)
