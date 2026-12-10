@@ -1330,7 +1330,7 @@ tk::invMassMatTaylorRefEl( std::size_t dof )
   auto Mt = massMatrixTaylorRefEl(dof);
 
   // Only invert if DGP2
-  if (dof > 4) {
+  if (dof == 10) {
     double mtInv[10*10];
     for (std::size_t i=0; i<Mt.size(); ++i) {
       for (std::size_t j=0; j<Mt[i].size(); ++j) {
