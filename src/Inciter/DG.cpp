@@ -113,7 +113,7 @@ static const tk::real b3_imex3d =
 static const tk::real b4_imex3d =
   755675305.0 / 1258355728177.0;
 
-static const std::array< tk::real, 10 > mass_dubiner( tk::massMatrixDubiner() );
+static const std::array< tk::real, 20 > mass_dubiner( tk::massMatrixDubiner() );
 
 } // inciter::
 

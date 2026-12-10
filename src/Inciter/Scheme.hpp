@@ -134,6 +134,7 @@ class Scheme {
                  scheme == ctr::SchemeType::P0P1 ||
                  scheme == ctr::SchemeType::DGP1 ||
                  scheme == ctr::SchemeType::DGP2 ||
+                 scheme == ctr::SchemeType::DGP3 ||
                  scheme == ctr::SchemeType::PDG)
       {
         proxy = static_cast< CProxy_DG >( CProxy_DG::ckNew(bound) );

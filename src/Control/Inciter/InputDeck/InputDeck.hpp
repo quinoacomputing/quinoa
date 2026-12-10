@@ -551,7 +551,7 @@ class InputDeck : public tk::TaggedTuple< ConfigMembers > {
       keywords.insert({"implicit_timestepping",
         "Toggle use of an implicit time-stepping scheme",
         R"(This keywords is used to trigger implicit time integration BDF1
-        (backward Euler) for the DG/DGP1/DGP2/PDG spatial discretizations. This
+        (backward Euler) for the DG spatial discretizations. This
         will activate the implicit BDF1 scheme which replaces the explicit RK3
         that is usually used. This requires PDE-specific implementation of the
         Jacobian matrix. Jacobian implementation is complete only for
@@ -561,7 +561,7 @@ class InputDeck : public tk::TaggedTuple< ConfigMembers > {
       keywords.insert({"point_implicit",
         "Toggle use of a point-implicit time-stepping scheme",
         R"(This keywords is used to trigger point-implicit time integration for
-        the DG/DGP1/DGP2/PDG spatial discretizations. This will activate the
+        the DG spatial discretizations. This will activate the
         point-implicit, element-local scheme which replaces the explicit RK3
         that is usually used. This requires PDE-specific implementation of the
         Jacobian matrix. Jacobian implementation is complete only for
@@ -763,6 +763,14 @@ class InputDeck : public tk::TaggedTuple< ConfigMembers > {
         "Select 3nd-order discontinuous Galerkin discretization + Runge-Kutta",
         R"(This keyword is used to select the third-order accurate discontinuous
         Galerkin, DG(P2), spatial discretiztaion used in Inciter. Selecting this
+        spatial discretization also selects the Runge-Kutta scheme for time
+        discretization. See Control/Inciter/Options/Scheme.hpp for other
+        valid options.)"});
+
+      keywords.insert({"dgp3",
+        "Select 4th-order discontinuous Galerkin discretization + Runge-Kutta",
+        R"(This keyword is used to select the fourth-order accurate discontinuous
+        Galerkin, DG(P3), spatial discretiztaion used in Inciter. Selecting this
         spatial discretization also selects the Runge-Kutta scheme for time
         discretization. See Control/Inciter/Options/Scheme.hpp for other
         valid options.)"});

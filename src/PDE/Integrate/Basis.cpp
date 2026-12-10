@@ -142,6 +142,84 @@ tk::eval_dBdxi( const std::size_t ndof,
       dBdxi[1][9] = 0.0;
       dBdxi[2][9] = 30.0 * coordgp[2] - 10.0;
     }
+
+    if (ndof > 10) {
+      const auto xi = coordgp[0];
+      const auto eta = coordgp[1];
+      const auto zeta = coordgp[2];
+
+      dBdxi[0][10] =  60.0 * xi * xi + 60.0 * xi * eta + 60.0 * xi * zeta
+                   + 12.0 * eta * eta + 24.0 * eta * zeta + 12.0 * zeta * zeta
+                   - 60.0 * xi - 24.0 * eta - 24.0 * zeta + 12.0;
+      dBdxi[1][10] =  30.0 * xi * xi + 24.0 * xi * eta + 24.0 * xi * zeta
+                   + 3.0 * eta * eta + 6.0 * eta * zeta + 3.0 * zeta * zeta
+                   - 24.0 * xi - 6.0 * eta - 6.0 * zeta + 3.0;
+      dBdxi[2][10] =  30.0 * xi * xi + 24.0 * xi * eta + 24.0 * xi * zeta
+                   + 3.0 * eta * eta + 6.0 * eta * zeta + 3.0 * zeta * zeta
+                   - 24.0 * xi - 6.0 * eta - 6.0 * zeta + 3.0;
+
+      dBdxi[0][11] =  84.0 * xi * eta + 12.0 * xi * zeta + 42.0 * eta * eta
+                   + 48.0 * eta * zeta + 6.0 * zeta * zeta - 12.0 * xi
+                   - 48.0 * eta - 12.0 * zeta + 6.0;
+      dBdxi[1][11] =  42.0 * xi * xi + 84.0 * xi * eta + 48.0 * xi * zeta
+                   + 21.0 * eta * eta + 30.0 * eta * zeta + 9.0 * zeta * zeta
+                   - 48.0 * xi - 30.0 * eta - 18.0 * zeta + 9.0;
+      dBdxi[2][11] =  6.0 * xi * xi + 48.0 * xi * eta + 12.0 * xi * zeta
+                   + 15.0 * eta * eta + 18.0 * eta * zeta + 3.0 * zeta * zeta
+                   - 12.0 * xi - 18.0 * eta - 6.0 * zeta + 3.0;
+
+      dBdxi[0][12] =  96.0 * xi * zeta + 48.0 * eta * zeta + 48.0 * zeta * zeta
+                   - 12.0 * xi - 6.0 * eta - 54.0 * zeta + 6.0;
+      dBdxi[1][12] =  48.0 * xi * zeta + 16.0 * eta * zeta + 16.0 * zeta * zeta
+                   - 6.0 * xi - 2.0 * eta - 18.0 * zeta + 2.0;
+      dBdxi[2][12] =  48.0 * xi * xi + 48.0 * xi * eta + 96.0 * xi * zeta
+                   + 8.0 * eta * eta + 32.0 * eta * zeta + 24.0 * zeta * zeta
+                   - 54.0 * xi - 18.0 * eta - 34.0 * zeta + 10.0;
+
+      dBdxi[0][13] =  42.0 * eta * eta + 24.0 * eta * zeta + 2.0 * zeta * zeta
+                   - 24.0 * eta - 4.0 * zeta + 2.0;
+      dBdxi[1][13] =  84.0 * xi * eta + 24.0 * xi * zeta + 63.0 * eta * eta
+                   + 66.0 * eta * zeta + 13.0 * zeta * zeta - 24.0 * xi
+                   - 66.0 * eta - 26.0 * zeta + 13.0;
+      dBdxi[2][13] =  24.0 * xi * eta + 4.0 * xi * zeta + 33.0 * eta * eta
+                   + 26.0 * eta * zeta + 3.0 * zeta * zeta - 4.0 * xi
+                   - 26.0 * eta - 6.0 * zeta + 3.0;
+
+      dBdxi[0][14] =  80.0 * eta * zeta + 16.0 * zeta * zeta - 10.0 * eta
+                   - 18.0 * zeta + 2.0;
+      dBdxi[1][14] =  80.0 * xi * zeta + 80.0 * eta * zeta + 48.0 * zeta * zeta
+                   - 10.0 * xi - 10.0 * eta - 54.0 * zeta + 6.0;
+      dBdxi[2][14] =  80.0 * xi * eta + 32.0 * xi * zeta + 40.0 * eta * eta
+                   + 96.0 * eta * zeta + 24.0 * zeta * zeta - 18.0 * xi
+                   - 54.0 * eta - 34.0 * zeta + 10.0;
+
+      dBdxi[0][15] =  56.0 * zeta * zeta - 28.0 * zeta + 2.0;
+      dBdxi[1][15] =  28.0 * zeta * zeta - 14.0 * zeta + 1.0;
+      dBdxi[2][15] =  112.0 * xi * zeta + 56.0 * eta * zeta
+                   + 84.0 * zeta * zeta - 28.0 * xi - 14.0 * eta - 84.0 * zeta
+                   + 15.0;
+
+      dBdxi[0][16] = 0.0;
+      dBdxi[1][16] =  105.0 * eta * eta + 90.0 * eta * zeta
+                   + 15.0 * zeta * zeta - 90.0 * eta - 30.0 * zeta + 15.0;
+      dBdxi[2][16] =  45.0 * eta * eta + 30.0 * eta * zeta + 3.0 * zeta * zeta
+                   - 30.0 * eta - 6.0 * zeta + 3.0;
+
+      dBdxi[0][17] = 0.0;
+      dBdxi[1][17] =  160.0 * eta * zeta + 64.0 * zeta * zeta - 20.0 * eta
+                   - 72.0 * zeta + 8.0;
+      dBdxi[2][17] =  80.0 * eta * eta + 128.0 * eta * zeta
+                   + 24.0 * zeta * zeta - 72.0 * eta - 34.0 * zeta + 10.0;
+
+      dBdxi[0][18] = 0.0;
+      dBdxi[1][18] =  84.0 * zeta * zeta - 42.0 * zeta + 3.0;
+      dBdxi[2][18] =  168.0 * eta * zeta + 84.0 * zeta * zeta - 42.0 * eta
+                   - 84.0 * zeta + 15.0;
+
+      dBdxi[0][19] = 0.0;
+      dBdxi[1][19] = 0.0;
+      dBdxi[2][19] =  168.0 * zeta * zeta - 126.0 * zeta + 18.0;
+    }
   }
 
   return dBdxi;
@@ -337,6 +415,215 @@ tk::eval_dBdx_p2( const std::size_t igp,
 }
 
 void
+tk::eval_dBdx_p3( const std::size_t igp,
+                  const std::array< std::vector< tk::real >, 3 >& coordgp,
+                  const std::array< std::array< tk::real, 3 >, 3 >& jacInv,
+                  std::array< std::vector<tk::real>, 3 >& dBdx )
+// *****************************************************************************
+//  Compute the derivatives of Dubiner basis function for DG(P3)
+//! \param[in] igp Index of quadrature points
+//! \param[in] coordgp Gauss point coordinates for tetrahedron element
+//! \param[in] jacInv Array of the inverse of Jacobian
+//! \param[in,out] dBdx Array of the derivatives of basis function
+// *****************************************************************************
+{
+  const auto xi = coordgp[0][igp];
+  const auto eta = coordgp[1][igp];
+  const auto zeta = coordgp[2][igp];
+
+  auto db11dxi1 =  60.0 * xi * xi + 60.0 * xi * eta + 60.0 * xi * zeta
+                + 12.0 * eta * eta + 24.0 * eta * zeta + 12.0 * zeta * zeta
+                - 60.0 * xi - 24.0 * eta - 24.0 * zeta + 12.0;
+  auto db11dxi2 =  30.0 * xi * xi + 24.0 * xi * eta + 24.0 * xi * zeta
+                + 3.0 * eta * eta + 6.0 * eta * zeta + 3.0 * zeta * zeta
+                - 24.0 * xi - 6.0 * eta - 6.0 * zeta + 3.0;
+  auto db11dxi3 =  30.0 * xi * xi + 24.0 * xi * eta + 24.0 * xi * zeta
+                + 3.0 * eta * eta + 6.0 * eta * zeta + 3.0 * zeta * zeta
+                - 24.0 * xi - 6.0 * eta - 6.0 * zeta + 3.0;
+
+  auto db12dxi1 =  84.0 * xi * eta + 12.0 * xi * zeta + 42.0 * eta * eta
+                + 48.0 * eta * zeta + 6.0 * zeta * zeta - 12.0 * xi
+                - 48.0 * eta - 12.0 * zeta + 6.0;
+  auto db12dxi2 =  42.0 * xi * xi + 84.0 * xi * eta + 48.0 * xi * zeta
+                + 21.0 * eta * eta + 30.0 * eta * zeta + 9.0 * zeta * zeta
+                - 48.0 * xi - 30.0 * eta - 18.0 * zeta + 9.0;
+  auto db12dxi3 =  6.0 * xi * xi + 48.0 * xi * eta + 12.0 * xi * zeta
+                + 15.0 * eta * eta + 18.0 * eta * zeta + 3.0 * zeta * zeta
+                - 12.0 * xi - 18.0 * eta - 6.0 * zeta + 3.0;
+
+  auto db13dxi1 =  96.0 * xi * zeta + 48.0 * eta * zeta + 48.0 * zeta * zeta
+                - 12.0 * xi - 6.0 * eta - 54.0 * zeta + 6.0;
+  auto db13dxi2 =  48.0 * xi * zeta + 16.0 * eta * zeta + 16.0 * zeta * zeta
+                - 6.0 * xi - 2.0 * eta - 18.0 * zeta + 2.0;
+  auto db13dxi3 =  48.0 * xi * xi + 48.0 * xi * eta + 96.0 * xi * zeta
+                + 8.0 * eta * eta + 32.0 * eta * zeta + 24.0 * zeta * zeta
+                - 54.0 * xi - 18.0 * eta - 34.0 * zeta + 10.0;
+
+  auto db14dxi1 =  42.0 * eta * eta + 24.0 * eta * zeta + 2.0 * zeta * zeta
+                - 24.0 * eta - 4.0 * zeta + 2.0;
+  auto db14dxi2 =  84.0 * xi * eta + 24.0 * xi * zeta + 63.0 * eta * eta
+                + 66.0 * eta * zeta + 13.0 * zeta * zeta - 24.0 * xi
+                - 66.0 * eta - 26.0 * zeta + 13.0;
+  auto db14dxi3 =  24.0 * xi * eta + 4.0 * xi * zeta + 33.0 * eta * eta
+                + 26.0 * eta * zeta + 3.0 * zeta * zeta - 4.0 * xi - 26.0 * eta
+                - 6.0 * zeta + 3.0;
+
+  auto db15dxi1 =  80.0 * eta * zeta + 16.0 * zeta * zeta - 10.0 * eta
+                - 18.0 * zeta + 2.0;
+  auto db15dxi2 =  80.0 * xi * zeta + 80.0 * eta * zeta + 48.0 * zeta * zeta
+                - 10.0 * xi - 10.0 * eta - 54.0 * zeta + 6.0;
+  auto db15dxi3 =  80.0 * xi * eta + 32.0 * xi * zeta + 40.0 * eta * eta
+                + 96.0 * eta * zeta + 24.0 * zeta * zeta - 18.0 * xi
+                - 54.0 * eta - 34.0 * zeta + 10.0;
+
+  auto db16dxi1 =  56.0 * zeta * zeta - 28.0 * zeta + 2.0;
+  auto db16dxi2 =  28.0 * zeta * zeta - 14.0 * zeta + 1.0;
+  auto db16dxi3 =  112.0 * xi * zeta + 56.0 * eta * zeta + 84.0 * zeta * zeta
+                - 28.0 * xi - 14.0 * eta - 84.0 * zeta + 15.0;
+
+  auto db17dxi1 = 0.0;
+  auto db17dxi2 =  105.0 * eta * eta + 90.0 * eta * zeta + 15.0 * zeta * zeta
+                - 90.0 * eta - 30.0 * zeta + 15.0;
+  auto db17dxi3 =  45.0 * eta * eta + 30.0 * eta * zeta + 3.0 * zeta * zeta
+                - 30.0 * eta - 6.0 * zeta + 3.0;
+
+  auto db18dxi1 = 0.0;
+  auto db18dxi2 =  160.0 * eta * zeta + 64.0 * zeta * zeta - 20.0 * eta
+                - 72.0 * zeta + 8.0;
+  auto db18dxi3 =  80.0 * eta * eta + 128.0 * eta * zeta + 24.0 * zeta * zeta
+                - 72.0 * eta - 34.0 * zeta + 10.0;
+
+  auto db19dxi1 = 0.0;
+  auto db19dxi2 =  84.0 * zeta * zeta - 42.0 * zeta + 3.0;
+  auto db19dxi3 =  168.0 * eta * zeta + 84.0 * zeta * zeta - 42.0 * eta
+                - 84.0 * zeta + 15.0;
+
+  auto db20dxi1 = 0.0;
+  auto db20dxi2 = 0.0;
+  auto db20dxi3 =  168.0 * zeta * zeta - 126.0 * zeta + 18.0;
+
+  dBdx[0][10] =  db11dxi1 * jacInv[0][0]
+              + db11dxi2 * jacInv[1][0]
+              + db11dxi3 * jacInv[2][0];
+
+  dBdx[1][10] =  db11dxi1 * jacInv[0][1]
+              + db11dxi2 * jacInv[1][1]
+              + db11dxi3 * jacInv[2][1];
+
+  dBdx[2][10] =  db11dxi1 * jacInv[0][2]
+              + db11dxi2 * jacInv[1][2]
+              + db11dxi3 * jacInv[2][2];
+
+  dBdx[0][11] =  db12dxi1 * jacInv[0][0]
+              + db12dxi2 * jacInv[1][0]
+              + db12dxi3 * jacInv[2][0];
+
+  dBdx[1][11] =  db12dxi1 * jacInv[0][1]
+              + db12dxi2 * jacInv[1][1]
+              + db12dxi3 * jacInv[2][1];
+
+  dBdx[2][11] =  db12dxi1 * jacInv[0][2]
+              + db12dxi2 * jacInv[1][2]
+              + db12dxi3 * jacInv[2][2];
+
+  dBdx[0][12] =  db13dxi1 * jacInv[0][0]
+              + db13dxi2 * jacInv[1][0]
+              + db13dxi3 * jacInv[2][0];
+
+  dBdx[1][12] =  db13dxi1 * jacInv[0][1]
+              + db13dxi2 * jacInv[1][1]
+              + db13dxi3 * jacInv[2][1];
+
+  dBdx[2][12] =  db13dxi1 * jacInv[0][2]
+              + db13dxi2 * jacInv[1][2]
+              + db13dxi3 * jacInv[2][2];
+
+  dBdx[0][13] =  db14dxi1 * jacInv[0][0]
+              + db14dxi2 * jacInv[1][0]
+              + db14dxi3 * jacInv[2][0];
+
+  dBdx[1][13] =  db14dxi1 * jacInv[0][1]
+              + db14dxi2 * jacInv[1][1]
+              + db14dxi3 * jacInv[2][1];
+
+  dBdx[2][13] =  db14dxi1 * jacInv[0][2]
+              + db14dxi2 * jacInv[1][2]
+              + db14dxi3 * jacInv[2][2];
+
+  dBdx[0][14] =  db15dxi1 * jacInv[0][0]
+              + db15dxi2 * jacInv[1][0]
+              + db15dxi3 * jacInv[2][0];
+
+  dBdx[1][14] =  db15dxi1 * jacInv[0][1]
+              + db15dxi2 * jacInv[1][1]
+              + db15dxi3 * jacInv[2][1];
+
+  dBdx[2][14] =  db15dxi1 * jacInv[0][2]
+              + db15dxi2 * jacInv[1][2]
+              + db15dxi3 * jacInv[2][2];
+
+  dBdx[0][15] =  db16dxi1 * jacInv[0][0]
+              + db16dxi2 * jacInv[1][0]
+              + db16dxi3 * jacInv[2][0];
+
+  dBdx[1][15] =  db16dxi1 * jacInv[0][1]
+              + db16dxi2 * jacInv[1][1]
+              + db16dxi3 * jacInv[2][1];
+
+  dBdx[2][15] =  db16dxi1 * jacInv[0][2]
+              + db16dxi2 * jacInv[1][2]
+              + db16dxi3 * jacInv[2][2];
+
+  dBdx[0][16] =  db17dxi1 * jacInv[0][0]
+              + db17dxi2 * jacInv[1][0]
+              + db17dxi3 * jacInv[2][0];
+
+  dBdx[1][16] =  db17dxi1 * jacInv[0][1]
+              + db17dxi2 * jacInv[1][1]
+              + db17dxi3 * jacInv[2][1];
+
+  dBdx[2][16] =  db17dxi1 * jacInv[0][2]
+              + db17dxi2 * jacInv[1][2]
+              + db17dxi3 * jacInv[2][2];
+
+  dBdx[0][17] =  db18dxi1 * jacInv[0][0]
+              + db18dxi2 * jacInv[1][0]
+              + db18dxi3 * jacInv[2][0];
+
+  dBdx[1][17] =  db18dxi1 * jacInv[0][1]
+              + db18dxi2 * jacInv[1][1]
+              + db18dxi3 * jacInv[2][1];
+
+  dBdx[2][17] =  db18dxi1 * jacInv[0][2]
+              + db18dxi2 * jacInv[1][2]
+              + db18dxi3 * jacInv[2][2];
+
+  dBdx[0][18] =  db19dxi1 * jacInv[0][0]
+              + db19dxi2 * jacInv[1][0]
+              + db19dxi3 * jacInv[2][0];
+
+  dBdx[1][18] =  db19dxi1 * jacInv[0][1]
+              + db19dxi2 * jacInv[1][1]
+              + db19dxi3 * jacInv[2][1];
+
+  dBdx[2][18] =  db19dxi1 * jacInv[0][2]
+              + db19dxi2 * jacInv[1][2]
+              + db19dxi3 * jacInv[2][2];
+
+  dBdx[0][19] =  db20dxi1 * jacInv[0][0]
+              + db20dxi2 * jacInv[1][0]
+              + db20dxi3 * jacInv[2][0];
+
+  dBdx[1][19] =  db20dxi1 * jacInv[0][1]
+              + db20dxi2 * jacInv[1][1]
+              + db20dxi3 * jacInv[2][1];
+
+  dBdx[2][19] =  db20dxi1 * jacInv[0][2]
+              + db20dxi2 * jacInv[1][2]
+              + db20dxi3 * jacInv[2][2];
+}
+
+void
 tk::eval_basis( const std::size_t ndof,
                 const tk::real xi,
                 const tk::real eta,
@@ -371,6 +658,56 @@ tk::eval_basis( const std::size_t ndof,
       B[8] =  6.0 * zeta * zeta + 18.0 * eta * zeta - 3.0 * eta - 7.0 * zeta
             + 1.0;
       B[9] =  15.0 * zeta * zeta - 10.0 * zeta + 1.0;
+    }
+    if( ndof > 10 )        // DG(P3)
+    {
+      B[10] =  20.0 * xi * xi * xi + 30.0 * xi * xi * eta
+             + 30.0 * xi * xi * zeta + 12.0 * xi * eta * eta
+             + 24.0 * xi * eta * zeta + 12.0 * xi * zeta * zeta
+             + eta * eta * eta + 3.0 * eta * eta * zeta
+             + 3.0 * eta * zeta * zeta + zeta * zeta * zeta - 30.0 * xi * xi
+             - 24.0 * xi * eta - 24.0 * xi * zeta - 3.0 * eta * eta
+             - 6.0 * eta * zeta - 3.0 * zeta * zeta + 12.0 * xi + 3.0 * eta
+             + 3.0 * zeta - 1.0;
+      B[11] =  42.0 * xi * xi * eta + 6.0 * xi * xi * zeta
+             + 42.0 * xi * eta * eta + 48.0 * xi * eta * zeta
+             + 6.0 * xi * zeta * zeta + 7.0 * eta * eta * eta
+             + 15.0 * eta * eta * zeta + 9.0 * eta * zeta * zeta
+             + zeta * zeta * zeta - 6.0 * xi * xi - 48.0 * xi * eta
+             - 12.0 * xi * zeta - 15.0 * eta * eta - 18.0 * eta * zeta
+             - 3.0 * zeta * zeta + 6.0 * xi + 9.0 * eta + 3.0 * zeta - 1.0;
+      B[12] =  48.0 * xi * xi * zeta + 48.0 * xi * eta * zeta
+             + 48.0 * xi * zeta * zeta + 8.0 * eta * eta * zeta
+             + 16.0 * eta * zeta * zeta + 8.0 * zeta * zeta * zeta
+             - 6.0 * xi * xi - 6.0 * xi * eta - 54.0 * xi * zeta - eta * eta
+             - 18.0 * eta * zeta - 17.0 * zeta * zeta + 6.0 * xi + 2.0 * eta
+             + 10.0 * zeta - 1.0;
+      B[13] =  42.0 * xi * eta * eta + 24.0 * xi * eta * zeta
+             + 2.0 * xi * zeta * zeta + 21.0 * eta * eta * eta
+             + 33.0 * eta * eta * zeta + 13.0 * eta * zeta * zeta
+             + zeta * zeta * zeta - 24.0 * xi * eta - 4.0 * xi * zeta
+             - 33.0 * eta * eta - 26.0 * eta * zeta - 3.0 * zeta * zeta
+             + 2.0 * xi + 13.0 * eta + 3.0 * zeta - 1.0;
+      B[14] =  80.0 * xi * eta * zeta + 16.0 * xi * zeta * zeta
+             + 40.0 * eta * eta * zeta + 48.0 * eta * zeta * zeta
+             + 8.0 * zeta * zeta * zeta - 10.0 * xi * eta - 18.0 * xi * zeta
+             - 5.0 * eta * eta - 54.0 * eta * zeta - 17.0 * zeta * zeta
+             + 2.0 * xi + 6.0 * eta + 10.0 * zeta - 1.0;
+      B[15] =  56.0 * xi * zeta * zeta + 28.0 * eta * zeta * zeta
+             + 28.0 * zeta * zeta * zeta - 28.0 * xi * zeta - 14.0 * eta * zeta
+             - 42.0 * zeta * zeta + 2.0 * xi + eta + 15.0 * zeta - 1.0;
+      B[16] =  35.0 * eta * eta * eta + 45.0 * eta * eta * zeta
+             + 15.0 * eta * zeta * zeta + zeta * zeta * zeta - 45.0 * eta * eta
+             - 30.0 * eta * zeta - 3.0 * zeta * zeta + 15.0 * eta + 3.0 * zeta
+             - 1.0;
+      B[17] =  80.0 * eta * eta * zeta + 64.0 * eta * zeta * zeta
+             + 8.0 * zeta * zeta * zeta - 10.0 * eta * eta - 72.0 * eta * zeta
+             - 17.0 * zeta * zeta + 8.0 * eta + 10.0 * zeta - 1.0;
+      B[18] =  84.0 * eta * zeta * zeta + 28.0 * zeta * zeta * zeta
+             - 42.0 * eta * zeta - 42.0 * zeta * zeta + 3.0 * eta + 15.0 * zeta
+             - 1.0;
+      B[19] =  56.0 * zeta * zeta * zeta - 63.0 * zeta * zeta + 18.0 * zeta
+             - 1.0;
     }
   }
 }
@@ -421,6 +758,20 @@ tk::eval_state ( ncomp_t ncomp,
                 + U( e, mark+7 ) * B[7]
                 + U( e, mark+8 ) * B[8]
                 + U( e, mark+9 ) * B[9];
+    }
+
+    if(ndof_el > 10)       // Fourth order polynomial solution
+    {
+      statePointer[c] += U( e, mark+10 ) * B[10]
+                + U( e, mark+11 ) * B[11]
+                + U( e, mark+12 ) * B[12]
+                + U( e, mark+13 ) * B[13]
+                + U( e, mark+14 ) * B[14]
+                + U( e, mark+15 ) * B[15]
+                + U( e, mark+16 ) * B[16]
+                + U( e, mark+17 ) * B[17]
+                + U( e, mark+18 ) * B[18]
+                + U( e, mark+19 ) * B[19];
     }
   }
 }
@@ -1092,6 +1443,19 @@ tk::eval_state_gradient ( ncomp_t ncomp,
                          + U( e, mark+7 ) * dBdx[i][7]
                          + U( e, mark+8 ) * dBdx[i][8]
                          + U( e, mark+9 ) * dBdx[i][9];
+      }
+
+      if( ndof_el > 10 ) {
+        state_grad[c][i] += U( e, mark+10 ) * dBdx[i][10]
+                         + U( e, mark+11 ) * dBdx[i][11]
+                         + U( e, mark+12 ) * dBdx[i][12]
+                         + U( e, mark+13 ) * dBdx[i][13]
+                         + U( e, mark+14 ) * dBdx[i][14]
+                         + U( e, mark+15 ) * dBdx[i][15]
+                         + U( e, mark+16 ) * dBdx[i][16]
+                         + U( e, mark+17 ) * dBdx[i][17]
+                         + U( e, mark+18 ) * dBdx[i][18]
+                         + U( e, mark+19 ) * dBdx[i][19];
       }
     }
  }

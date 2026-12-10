@@ -229,6 +229,8 @@ LuaParser::storeInputDeck(
     ndof = rdof = 4;
   } else if (scheme == SchemeType::DGP2) {
     ndof = rdof = 10;
+  } else if (scheme == SchemeType::DGP3) {
+    ndof = rdof = 20;
   } else if (scheme == SchemeType::PDG) {
     ndof = rdof = 10;
     gideck.get< tag::pref, tag::pref >() = true;
@@ -1040,6 +1042,9 @@ LuaParser::storeInputDeck(
     // p-ref max degrees-of-freedom per cell
     storeIfSpecd< std::size_t >(lua_ideck["pref"], "ndofmax",
       pref_deck.get< tag::ndofmax >(), 10);
+    // p-adaptivity is not yet configured for DG(P3)
+    if (pref_deck.get< tag::ndofmax >() > 10)
+      Throw("p-refinement is not configured for DGP3.");
 
     // p-ref tolerance
     storeIfSpecd< tk::real >(lua_ideck["pref"], "tolref",

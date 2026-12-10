@@ -61,6 +61,13 @@ eval_dBdx_p2( const std::size_t igp,
               const std::array< std::array< tk::real, 3 >, 3 >& jacInv,
               std::array< std::vector<tk::real>, 3 >& dBdx );
 
+//! Compute the derivatives of basis function for DG(P3)
+void
+eval_dBdx_p3( const std::size_t igp,
+              const std::array< std::vector< tk::real >, 3 >& coordgp,
+              const std::array< std::array< tk::real, 3 >, 3 >& jacInv,
+              std::array< std::vector<tk::real>, 3 >& dBdx );
+
 //! Compute the Dubiner basis functions
 void
 eval_basis( const std::size_t ndof,

@@ -1131,6 +1131,7 @@ Transporter::diagHeader()
               scheme == ctr::SchemeType::P0P1 ||
               scheme == ctr::SchemeType::DGP1 ||
               scheme == ctr::SchemeType::DGP2 ||
+              scheme == ctr::SchemeType::DGP3 ||
               scheme == ctr::SchemeType::PDG )
       for (const auto& eq : g_dgpde) varnames( eq, var );
     else if (scheme == ctr::SchemeType::FV)
@@ -1160,6 +1161,7 @@ Transporter::diagHeader()
          scheme == ctr::SchemeType::DGP0 ||
          scheme == ctr::SchemeType::DGP1 ||
          scheme == ctr::SchemeType::DGP2 ||
+         scheme == ctr::SchemeType::DGP3 ||
          scheme == ctr::SchemeType::P0P1 ||
          scheme == ctr::SchemeType::PDG
        )
@@ -1590,6 +1592,7 @@ Transporter::diagnostics( CkReductionMsg* msg )
             scheme == ctr::SchemeType::DGP0 ||
             scheme == ctr::SchemeType::DGP1 ||
             scheme == ctr::SchemeType::DGP2 ||
+            scheme == ctr::SchemeType::DGP3 ||
             scheme == ctr::SchemeType::P0P1 ||
             scheme == ctr::SchemeType::PDG
           ) {

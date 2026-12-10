@@ -28,6 +28,7 @@ enum class SchemeType : uint8_t { ALECG
                                 , P0P1 
                                 , DGP1 
                                 , DGP2
+                                , DGP3
                                 , PDG
                                 , FV };
 
@@ -52,6 +53,7 @@ class Scheme : public tk::Toggle< SchemeType > {
           { SchemeType::P0P1, "p0p1" },
           { SchemeType::DGP1, "dgp1" },
           { SchemeType::DGP2, "dgp2" },
+          { SchemeType::DGP3, "dgp3" },
           { SchemeType::PDG, "pdg" },
           { SchemeType::FV, "fv" } },
         //! keywords -> Enums
@@ -61,6 +63,7 @@ class Scheme : public tk::Toggle< SchemeType > {
           { "p0p1", SchemeType::P0P1 }, 
           { "dgp1", SchemeType::DGP1 }, 
           { "dgp2", SchemeType::DGP2 },
+          { "dgp3", SchemeType::DGP3 },
           { "pdg", SchemeType::PDG },
           { "fv", SchemeType::FV } } ) {}
 
@@ -77,6 +80,7 @@ class Scheme : public tk::Toggle< SchemeType > {
                 type == SchemeType::P0P1 ||
                 type == SchemeType::DGP1 ||
                 type == SchemeType::DGP2 ||
+                type == SchemeType::DGP3 ||
                 type == SchemeType::PDG ||
                 type == SchemeType::FV )
 
