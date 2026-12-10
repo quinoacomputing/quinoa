@@ -695,7 +695,7 @@ VertexBasedMultiMat_P2(
   std::size_t nmat,
   std::vector< std::size_t >& shockmarker )
 // *****************************************************************************
-//  Kuzmin's vertex-based limiter for multi-material DGP2
+//  Kuzmin's vertex-based limiter for multi-material DGP2 and DGP3
 //! \param[in] pref Indicator for p-adaptive algorithm
 //! \param[in] esup Elements surrounding points
 //! \param[in] inpoel Element connectivity
@@ -2685,6 +2685,7 @@ void MarkShockCells ( const bool pref,
 
     tk::real power = 0.0;
     if(dof_el == 10)  power = 1.5;
+    else if(dof_el == 20)  power = 2.0;
     else              power = 1.0;
 
     // Evaluate the threshold

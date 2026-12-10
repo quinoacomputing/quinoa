@@ -305,6 +305,10 @@ class Transport {
                 std::vector< std::size_t >& ) const
     {
       const auto limiter = g_inputdeck.get< tag::limiter >();
+      const auto rdof = g_inputdeck.get< tag::rdof >();
+
+      if (rdof == 20 && limiter != ctr::LimiterType::NOLIMITER)
+        Throw("Limiters are not configured for transport DGP3.");
 
       if (limiter == ctr::LimiterType::WENOP1)
         WENO_P1( fd.Esuel(), U );

@@ -783,7 +783,8 @@ class MultiMat {
           m_mat_blk, fd, geoFace, geoElem, coord, flux, solidx, srcFlag, U, P,
           nmat, shockmarker );
       }
-      else if (limiter == ctr::LimiterType::VERTEXBASEDP1 && rdof == 10)
+      else if (limiter == ctr::LimiterType::VERTEXBASEDP1 &&
+        (rdof == 10 || rdof == 20))
       {
         VertexBasedMultiMat_P2( pref, esup, inpoel, ndofel, fd.Esuel().size()/4,
           m_mat_blk, fd, geoFace, geoElem, coord, gid, bid,

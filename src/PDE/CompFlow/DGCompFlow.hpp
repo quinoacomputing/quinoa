@@ -364,6 +364,9 @@ class CompFlow {
       const auto rdof = g_inputdeck.get< tag::rdof >();
       const auto& solidx = g_inputdeck.get< tag::matidxmap, tag::solidx >();
 
+      if (rdof == 20 && limiter != ctr::LimiterType::NOLIMITER)
+        Throw("Limiters are not configured for compflow DGP3.");
+
       if (limiter == ctr::LimiterType::WENOP1)
         WENO_P1( fd.Esuel(), U );
       else if (limiter == ctr::LimiterType::SUPERBEEP1)

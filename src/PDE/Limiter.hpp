@@ -117,7 +117,7 @@ VertexBasedMultiMat_P1(
   std::size_t nmat,
   std::vector< std::size_t >& shockmarker );
 
-//! Kuzmin's vertex-based limiter for multi-material DGP2
+//! Kuzmin's vertex-based limiter for multi-material DGP2 and DGP3
 void
 VertexBasedMultiMat_P2(
   const bool pref,
