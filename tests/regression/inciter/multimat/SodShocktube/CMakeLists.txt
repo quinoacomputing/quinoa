@@ -112,6 +112,25 @@ add_regression_test(multimat_sod_shocktube_dgp1 ${INCITER_EXECUTABLE}
                     TEXT_DIFF_PROG_CONF sod_shocktube_diag.ndiff.cfg
                     LABELS dg)
 
+add_regression_test(multimat_sod_shocktube_dgp3 ${INCITER_EXECUTABLE}
+                    NUMPES 4
+                    INPUTFILES sod_shocktube_dgp3.lua rectangle_01_int50_struc896.exo
+                    ARGS -c sod_shocktube_dgp3.lua -i rectangle_01_int50_struc896.exo -v
+                    BIN_BASELINE sod_shocktube_dgp3_pe4_u0.0.std.exo.0
+                                 sod_shocktube_dgp3_pe4_u0.0.std.exo.1
+                                 sod_shocktube_dgp3_pe4_u0.0.std.exo.2
+                                 sod_shocktube_dgp3_pe4_u0.0.std.exo.3
+                    BIN_RESULT out.e-s.0.4.0
+                               out.e-s.0.4.1
+                               out.e-s.0.4.2
+                               out.e-s.0.4.3
+                    BIN_DIFF_PROG_ARGS -m
+                    BIN_DIFF_PROG_CONF exodiff_dg.cfg
+                    TEXT_BASELINE diag_dgp3.std
+                    TEXT_RESULT diag
+                    TEXT_DIFF_PROG_CONF sod_shocktube_diag.ndiff.cfg
+                    LABELS dg multimat)
+
 # Parallel + Virtualization
 
 add_regression_test(multimat_sod_shocktube_p0p1_u0.9 ${INCITER_EXECUTABLE}
