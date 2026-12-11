@@ -82,6 +82,7 @@ Transporter::Transporter() :
   m_sorter(),
   m_nelem( m_nchare.size() ),
   m_npoin(),
+  m_meshbounds( m_nchare.size() ),
   m_finished( m_nchare.size(), 0 ),
   m_meshvol( m_nchare.size() ),
   m_minstat( m_nchare.size() ),
@@ -653,17 +654,40 @@ Transporter::createPartitioner()
 }
 
 void
-Transporter::load( std::size_t meshid, std::size_t nelem )
+Transporter::load( CkReductionMsg* msg )
 // *****************************************************************************
 // Reduction target: the mesh has been read from file on all PEs
-//! \param[in] meshid Mesh id (summed accross all compute nodes)
-//! \param[in] nelem Number of mesh elements per mesh (summed across all
-//!    compute nodes)
+//! \param[in] msg Tuple reduction containing the mesh id, element count, and
+//!   coordinate bounds across all compute nodes
 // *****************************************************************************
 {
+  CkReduction::tupleElement* result = nullptr;
+  int nresult = 0;
+  msg->toTuple( &result, &nresult );
+
+  #if defined(__clang__)
+    #pragma clang diagnostic push
+    #pragma clang diagnostic ignored "-Wold-style-cast"
+    #pragma clang diagnostic ignored "-Wcast-align"
+  #endif
+
+  auto meshid = *(std::size_t*)result[0].data;
+  const auto nelem = *(std::size_t*)result[1].data;
+  const std::array< tk::real, 6 > bounds {{
+    *(tk::real*)result[2].data, *(tk::real*)result[3].data,
+    *(tk::real*)result[4].data, *(tk::real*)result[5].data,
+    *(tk::real*)result[6].data, *(tk::real*)result[7].data }};
+
+  #if defined(__clang__)
+    #pragma clang diagnostic pop
+  #endif
+
+  delete msg;
+
   meshid /= static_cast< std::size_t >( CkNumNodes() );
   Assert( meshid < m_nelem.size(), "MeshId indexing out" );
   m_nelem[meshid] = nelem;
+  m_meshbounds[meshid] = bounds;
 
   // Compute load distribution given total work (nelem) and user-specified
   // virtualization

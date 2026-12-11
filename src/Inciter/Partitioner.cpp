@@ -12,6 +12,8 @@
 */
 // *****************************************************************************
 
+#include <algorithm>
+#include <limits>
 #include <numeric>
 
 #include "NoWarning/kokkos_cr.hpp"
@@ -171,9 +173,42 @@ Partitioner::Partitioner(
   // only
   ownBndNodes( m_lid, m_bnode );
 
-  // Sum number of cells across distributed mesh
-  std::vector< std::size_t > meshdata{ meshid, m_ginpoel.size()/4 };
-  contribute( meshdata, CkReduction::sum_ulong, m_cbp.get< tag::load >() );
+  // Collect mesh size and coordinate bounds across the distributed mesh
+  const auto nelem = m_ginpoel.size() / 4;
+  std::array< tk::real, 3 > lower;
+  std::array< tk::real, 3 > upper;
+  lower.fill( std::numeric_limits< tk::real >::max() );
+  upper.fill( std::numeric_limits< tk::real >::lowest() );
+  for (std::size_t d=0; d<3; ++d) {
+    if (!m_coord[d].empty()) {
+      const auto bounds =
+        std::minmax_element( begin(m_coord[d]), end(m_coord[d]) );
+      lower[d] = *bounds.first;
+      upper[d] = *bounds.second;
+    }
+  }
+
+  CkReduction::tupleElement meshdata[] = {
+    CkReduction::tupleElement( sizeof(std::size_t), &meshid,
+                               CkReduction::sum_ulong ),
+    CkReduction::tupleElement( sizeof(std::size_t), &nelem,
+                               CkReduction::sum_ulong ),
+    CkReduction::tupleElement( sizeof(tk::real), &lower[0],
+                               CkReduction::min_double ),
+    CkReduction::tupleElement( sizeof(tk::real), &upper[0],
+                               CkReduction::max_double ),
+    CkReduction::tupleElement( sizeof(tk::real), &lower[1],
+                               CkReduction::min_double ),
+    CkReduction::tupleElement( sizeof(tk::real), &upper[1],
+                               CkReduction::max_double ),
+    CkReduction::tupleElement( sizeof(tk::real), &lower[2],
+                               CkReduction::min_double ),
+    CkReduction::tupleElement( sizeof(tk::real), &upper[2],
+                               CkReduction::max_double )
+  };
+  auto msg = CkReductionMsg::buildFromTuple( meshdata, 8 );
+  msg->setCallback( m_cbp.get< tag::load >() );
+  contribute( msg );
 }
 
 void

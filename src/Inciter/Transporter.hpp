@@ -79,7 +79,7 @@ class Transporter : public CBase_Transporter {
     explicit Transporter( CkMigrateMessage* m );
 
     //! Reduction target: the mesh has been read from file on all PEs
-    void load( std::size_t meshid, std::size_t nelem );
+    void load( CkReductionMsg* msg );
 
     //! Reduction target: a mesh has been partitioned
     void partitioned( std::size_t meshid );
@@ -245,6 +245,7 @@ class Transporter : public CBase_Transporter {
       p | m_sorter;
       p | m_nelem;
       p | m_npoin;
+      p | m_meshbounds;
       // returning from checkpoint
       if (p.isUnpacking()) m_finished.resize( m_nchare.size(), 0 );
       p | m_meshvol;
@@ -309,6 +310,8 @@ class Transporter : public CBase_Transporter {
     std::vector< std::size_t > m_nelem;
     //!< Number of mesh points (per mesh)
     std::vector< std::size_t > m_npoin;
+    //!< Coordinate bounds per mesh: xmin, xmax, ymin, ymax, zmin, zmax
+    std::vector< std::array< tk::real, 6 > > m_meshbounds;
     //!< Nonzero if finished with timestepping (one per mesh)
     std::vector< std::size_t > m_finished;
     //! Total mesh volume (one per mesh)
