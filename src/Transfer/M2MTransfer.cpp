@@ -51,17 +51,20 @@ void setDestPoints(CkArrayID p, int index, tk::UnsMesh::Coords* coords, tk::Fiel
 LibMain::LibMain(CkArgMsg* msg) {
   //std::cout << "LibMain() called..." << std::endl;
   delete msg;
-  m2mtransferProxy = CProxy_M2MTransfer::ckNew();
 
   // TODO: Need to make sure this is actually correct
   CollideGrid3d gridMap(CkVector3d(0, 0, 0),CkVector3d(2, 100, 2));
   collideHandle = CollideCreate(gridMap,
       CollideSerialClient(collisionHandler, 0));
+  m2mtransferProxy = CProxy_M2MTransfer::ckNew(collideHandle);
   //std::cout << "LibMain() cmplt." << std::endl;
 }
 
 
-M2MTransfer::M2MTransfer() : current_chunk(0) {}
+M2MTransfer::M2MTransfer( CollideHandle collideHandle ) :
+  m_collideHandle( collideHandle ),
+  current_chunk( 0 )
+{}
 
 void M2MTransfer::addMesh(CkArrayID p, int elem, CkCallback cb)
 // *****************************************************************************
@@ -81,7 +84,7 @@ void M2MTransfer::addMesh(CkArrayID p, int elem, CkCallback cb)
     MeshData mesh;
     mesh.m_nchare = elem;
     mesh.m_firstchunk = current_chunk;
-    mesh.m_collideHandle = collideHandle;
+    mesh.m_collideHandle = m_collideHandle;
     mesh.m_proxy = CProxy_TransferDetails::ckNew(p, mesh, cb, opts);
     proxyMap[id] = mesh;
     current_chunk += elem;
