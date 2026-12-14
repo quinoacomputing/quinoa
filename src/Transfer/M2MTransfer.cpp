@@ -14,8 +14,6 @@ namespace exam2m {
 #endif
 
 /* readonly */ CProxy_M2MTransfer m2mtransferProxy;
-//! \brief Charm handle to the collision detection library instance
-/* readonly */ CollideHandle collideHandle;
 
 void collisionHandler( [[maybe_unused]] void *param,
                         int nColl,
@@ -36,6 +34,10 @@ void collisionHandler( [[maybe_unused]] void *param,
   #pragma clang diagnostic ignored "-Wvla-extension"
 #endif
 
+void reinitializeCollisionClient() {
+  m2mtransferProxy.ckLocalBranch()->reinitializeCollisionClient();
+}
+
 void addMesh(CkArrayID p, int elem, CkCallback cb) {
   m2mtransferProxy[0].addMesh(p, elem, cb);
 }
@@ -54,7 +56,7 @@ LibMain::LibMain(CkArgMsg* msg) {
 
   // TODO: Need to make sure this is actually correct
   CollideGrid3d gridMap(CkVector3d(0, 0, 0),CkVector3d(2, 100, 2));
-  collideHandle = CollideCreate(gridMap,
+  const auto collideHandle = CollideCreate(gridMap,
       CollideSerialClient(collisionHandler, 0));
   m2mtransferProxy = CProxy_M2MTransfer::ckNew(collideHandle);
   //std::cout << "LibMain() cmplt." << std::endl;
@@ -65,6 +67,14 @@ M2MTransfer::M2MTransfer( CollideHandle collideHandle ) :
   m_collideHandle( collideHandle ),
   current_chunk( 0 )
 {}
+
+void M2MTransfer::reinitializeCollisionClient()
+// *****************************************************************************
+//  Restore the process-local collidecharm callback after restart
+// *****************************************************************************
+{
+  CollideSerialClientRestart(m_collideHandle, collisionHandler, 0);
+}
 
 void M2MTransfer::addMesh(CkArrayID p, int elem, CkCallback cb)
 // *****************************************************************************

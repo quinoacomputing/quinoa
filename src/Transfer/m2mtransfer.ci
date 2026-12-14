@@ -5,7 +5,6 @@ module m2mtransfer {
   namespace exam2m {
 
     readonly CProxy_M2MTransfer m2mtransferProxy;
-    readonly CollideHandle collideHandle;
 
     class MeshData;
 

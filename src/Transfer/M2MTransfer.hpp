@@ -13,6 +13,7 @@ namespace exam2m {
 void collisionHandler( [[maybe_unused]] void *param,
                         int nColl,
                         Collision *colls );
+void reinitializeCollisionClient();
 void addMesh(CkArrayID p, int elem, CkCallback cb);
 void setSourceTets(CkArrayID p, int index, std::vector< std::size_t >* inpoel, tk::UnsMesh::Coords* coords, const tk::Fields& u);
 void setDestPoints(CkArrayID p, int index, tk::UnsMesh::Coords* coords, tk::Fields& u, CkCallback cb);
@@ -68,6 +69,9 @@ class M2MTransfer : public CBase_M2MTransfer {
 
     //! Register mesh with the mesh-to-mesh transfer library
     void addMesh(CkArrayID p, int elem, CkCallback cb);
+
+    //! Restore the process-local collidecharm callback after restart
+    void reinitializeCollisionClient();
 
     void setMesh(CkArrayID p, MeshData d);
     void setSourceTets(CkArrayID p, int index, std::vector< std::size_t >* inpoel,
