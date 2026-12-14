@@ -18,6 +18,8 @@
 #include "CommMap.hpp"
 #include "Fields.hpp"
 
+#include "collidecharm.h"
+
 #include "NoWarning/transferdetails.decl.h"
 
 namespace exam2m {
@@ -81,6 +83,8 @@ class TransferDetails : public CBase_TransferDetails {
     void transferSolution( const std::vector< SolutionData >& soln );
 
   private:
+    //! Collision-detection library instance used by this worker
+    CollideHandle m_collideHandle;
     //! The ID of my first chunk (used for collision detection library)
     int m_firstchunk;
     //! Pointer to element connectivity

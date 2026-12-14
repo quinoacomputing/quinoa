@@ -32,10 +32,12 @@ public:
 class MeshData {
   public:
     CProxy_TransferDetails m_proxy;
+    CollideHandle m_collideHandle;
     int m_firstchunk;
     int m_nchare;
     void pup(PUP::er& p) {
       p | m_proxy;
+      p | m_collideHandle;
       p | m_firstchunk;
       p | m_nchare;
     }

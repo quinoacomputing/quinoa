@@ -81,6 +81,7 @@ void M2MTransfer::addMesh(CkArrayID p, int elem, CkCallback cb)
     MeshData mesh;
     mesh.m_nchare = elem;
     mesh.m_firstchunk = current_chunk;
+    mesh.m_collideHandle = collideHandle;
     mesh.m_proxy = CProxy_TransferDetails::ckNew(p, mesh, cb, opts);
     proxyMap[id] = mesh;
     current_chunk += elem;

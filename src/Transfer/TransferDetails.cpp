@@ -29,22 +29,23 @@ PUPbytes(Collision);
 #endif
 
 namespace exam2m {
-extern CollideHandle collideHandle;
 extern CProxy_M2MTransfer m2mtransferProxy;
 }
 
 using exam2m::TransferDetails;
 
 TransferDetails::TransferDetails( CkArrayID p, MeshData d, CkCallback cb ) :
+    m_collideHandle(d.m_collideHandle),
     m_firstchunk(d.m_firstchunk)
 // *****************************************************************************
 //  Constructor
-//! \param[in] firstchunk Chunk ID used for the collision detection library
+//! \param[in] p Proxy of the mesh registered with the transfer library
+//! \param[in] d Mesh metadata used by the transfer library
 //! \param[in] cb Callback to inform application that the library is ready
 // *****************************************************************************
 {
   //std::cout << "TransferDetails() ctor beginning... " << thisIndex << std::endl;
-  CollideRegister(collideHandle, m_firstchunk + thisIndex);
+  CollideRegister(m_collideHandle, m_firstchunk + thisIndex);
   d.m_proxy = thisProxy;
   m2mtransferProxy.ckLocalBranch()->setMesh( p, d );
   contribute(cb);
@@ -128,7 +129,7 @@ TransferDetails::collideVertices()
 
   //std::cout << "colliding vertices " << nBoxes << std::endl;
 
-  CollideBoxesPrio( collideHandle, firstchunk + thisIndex,
+  CollideBoxesPrio( m_collideHandle, firstchunk + thisIndex,
                     static_cast<int>(nBoxes), boxes.data(), prio.data() );
 }
 
@@ -157,7 +158,7 @@ TransferDetails::collideTets() const
 
   //std::cout << "colliding tets " << nBoxes << std::endl;
 
-  CollideBoxesPrio( collideHandle, firstchunk + thisIndex,
+  CollideBoxesPrio( m_collideHandle, firstchunk + thisIndex,
                     static_cast<int>(nBoxes), boxes.data(), prio.data() );
 }
 
