@@ -4,6 +4,7 @@
 
 #include "NoWarning/m2mtransfer.decl.h"
 
+#include "CollisionGrid.hpp"
 #include "collidecharm.h"
 #include "Fields.hpp"
 
@@ -13,6 +14,7 @@ namespace exam2m {
 void collisionHandler( [[maybe_unused]] void *param,
                         int nColl,
                         Collision *colls );
+void initializeCollision( const MeshBounds& bounds, CkCallback cb );
 void reinitializeCollisionClient();
 void addMesh(CkArrayID p, int elem, CkCallback cb);
 void setSourceTets(CkArrayID p, int index, std::vector< std::size_t >* inpoel, tk::UnsMesh::Coords* coords, const tk::Fields& u);
@@ -56,6 +58,14 @@ class M2MTransfer : public CBase_M2MTransfer {
 
     //! Constructor
     explicit M2MTransfer( CollideHandle collideHandle );
+
+    //! Create a collision grid from the background-mesh bounds
+    void initializeCollision( CkVector3d lower,
+                              CkVector3d upper,
+                              CkCallback cb );
+
+    //! Install the collision handle on this group branch
+    void setCollisionHandle( CollideHandle collideHandle, CkCallback cb );
 
     #if defined(__clang__)
       #pragma clang diagnostic push

@@ -34,6 +34,12 @@ void collisionHandler( [[maybe_unused]] void *param,
   #pragma clang diagnostic ignored "-Wvla-extension"
 #endif
 
+void initializeCollision( const MeshBounds& bounds, CkCallback cb ) {
+  const CkVector3d lower( bounds[0], bounds[2], bounds[4] );
+  const CkVector3d upper( bounds[1], bounds[3], bounds[5] );
+  m2mtransferProxy[0].initializeCollision( lower, upper, cb );
+}
+
 void reinitializeCollisionClient() {
   m2mtransferProxy.ckLocalBranch()->reinitializeCollisionClient();
 }
@@ -67,6 +73,42 @@ M2MTransfer::M2MTransfer( CollideHandle collideHandle ) :
   m_collideHandle( collideHandle ),
   current_chunk( 0 )
 {}
+
+void M2MTransfer::initializeCollision(
+  CkVector3d lower,
+  CkVector3d upper,
+  CkCallback cb )
+// *****************************************************************************
+//  Create a collision grid from the background-mesh bounds
+//! \param[in] lower Lower coordinate bounds of the background mesh
+//! \param[in] upper Upper coordinate bounds of the background mesh
+//! \param[in] cb Callback invoked after all group branches install the handle
+// *****************************************************************************
+{
+  const MeshBounds bounds {{
+    lower.x, upper.x, lower.y, upper.y, lower.z, upper.z }};
+  const auto size = voxelSize( bounds,
+    static_cast< std::size_t >( CkNumPes() ) );
+  const CollideGrid3d gridMap(
+    lower, CkVector3d(size[0], size[1], size[2]) );
+  const auto collideHandle = CollideCreate(
+    gridMap, CollideSerialClient(collisionHandler, 0) );
+
+  m2mtransferProxy.setCollisionHandle( collideHandle, cb );
+}
+
+void M2MTransfer::setCollisionHandle(
+  CollideHandle collideHandle,
+  CkCallback cb )
+// *****************************************************************************
+//  Install the collision handle on this group branch
+//! \param[in] collideHandle Collision-detection library instance
+//! \param[in] cb Callback invoked after all group branches install the handle
+// *****************************************************************************
+{
+  m_collideHandle = collideHandle;
+  contribute( cb );
+}
 
 void M2MTransfer::reinitializeCollisionClient()
 // *****************************************************************************
