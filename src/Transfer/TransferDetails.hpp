@@ -18,8 +18,6 @@
 #include "CommMap.hpp"
 #include "Fields.hpp"
 
-#include "collidecharm.h"
-
 #include "NoWarning/transferdetails.decl.h"
 
 namespace exam2m {
