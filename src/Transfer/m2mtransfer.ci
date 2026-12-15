@@ -13,7 +13,7 @@ module m2mtransfer {
     };
 
     group [migratable] M2MTransfer {
-      entry M2MTransfer(CollideHandle collideHandle);
+      entry M2MTransfer();
 
       entry void initializeCollision(CkVector3d lower,
                                      CkVector3d upper,

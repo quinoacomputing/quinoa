@@ -59,20 +59,12 @@ void setDestPoints(CkArrayID p, int index, tk::UnsMesh::Coords* coords, tk::Fiel
 LibMain::LibMain(CkArgMsg* msg) {
   //std::cout << "LibMain() called..." << std::endl;
   delete msg;
-
-  // TODO: Need to make sure this is actually correct
-  CollideGrid3d gridMap(CkVector3d(0, 0, 0),CkVector3d(2, 100, 2));
-  const auto collideHandle = CollideCreate(gridMap,
-      CollideSerialClient(collisionHandler, 0));
-  m2mtransferProxy = CProxy_M2MTransfer::ckNew(collideHandle);
+  m2mtransferProxy = CProxy_M2MTransfer::ckNew();
   //std::cout << "LibMain() cmplt." << std::endl;
 }
 
 
-M2MTransfer::M2MTransfer( CollideHandle collideHandle ) :
-  m_collideHandle( collideHandle ),
-  current_chunk( 0 )
-{}
+M2MTransfer::M2MTransfer() : current_chunk( 0 ) {}
 
 void M2MTransfer::initializeCollision(
   CkVector3d lower,
