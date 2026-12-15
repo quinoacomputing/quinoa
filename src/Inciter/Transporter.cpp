@@ -39,6 +39,7 @@
 #include "DiagWriter.hpp"
 #include "Callback.hpp"
 #include "CartesianProduct.hpp"
+#include "M2MTransfer.hpp"
 
 #include "NoWarning/inciter.decl.h"
 #include "NoWarning/partitioner.decl.h"
@@ -731,9 +732,23 @@ Transporter::load( CkReductionMsg* msg )
     m_progMesh.start( print, "Preparing mesh", {{ CkNumPes(), CkNumPes(), nref,
       m_nchare[0], m_nchare[0], m_nchare[0], m_nchare[0] }} );
 
-    // Partition first mesh
-    m_partitioner[0].partition( m_nchare[0] );
+    // Configure collision detection before partitioning creates transfer
+    // workers
+    exam2m::initializeCollision(
+      m_meshbounds[0],
+      CkCallback(
+        CkIndex_Transporter::collisionInitialized(), thisProxy ) );
   }
+}
+
+void
+Transporter::collisionInitialized()
+// *****************************************************************************
+// Continue mesh preparation after every PE has installed the collision handle
+// *****************************************************************************
+{
+  // Partition first mesh
+  m_partitioner[0].partition( m_nchare[0] );
 }
 
 void

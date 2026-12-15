@@ -81,6 +81,9 @@ class Transporter : public CBase_Transporter {
     //! Reduction target: the mesh has been read from file on all PEs
     void load( CkReductionMsg* msg );
 
+    //! Continue after every PE has installed the collision handle
+    void collisionInitialized();
+
     //! Reduction target: a mesh has been partitioned
     void partitioned( std::size_t meshid );
 

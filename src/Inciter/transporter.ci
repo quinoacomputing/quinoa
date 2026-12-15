@@ -21,6 +21,7 @@ module transporter {
     chare [migratable] Transporter {
       entry Transporter();
       entry [reductiontarget] void load( CkReductionMsg* msg );
+      entry [reductiontarget] void collisionInitialized();
       entry [reductiontarget] void partitioned( std::size_t meshid );
       entry [reductiontarget] void distributed( std::size_t meshid );
       entry [reductiontarget] void refinserted( std::size_t meshid,
