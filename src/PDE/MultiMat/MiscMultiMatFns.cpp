@@ -441,16 +441,30 @@ timeStepSizeMultiMat(
 
       // acoustic speed
       a = 0.0;
+      mixtureDensity = 0.0;
       for (std::size_t k=0; k<nmat; ++k)
       {
-        if (ugp[volfracIdx(nmat, k)] > 1.0e-04) {
-          auto gk = getDeformGrad(nmat, k, ugp);
-          gk = tk::rotateTensor(gk, fn);
-          a = std::max( a, mat_blk[k].compute< EOS::soundspeed >(
-            ugp[densityIdx(nmat, k)],
-            pgp[pressureIdx(nmat, k)], ugp[volfracIdx(nmat, k)], k, gk ) );
+        auto gk = getDeformGrad(nmat, k, ugp);
+        gk = tk::rotateTensor(gk, fn);
+        if (use_mass_avg > 0)
+        {
+          // mass averaging SoS
+          a += ugp[densityIdx(nmat,k)]*mat_blk[k].compute< EOS::soundspeed >(
+            ugp[densityIdx(nmat, k)], pgp[pressureIdx(nmat, k)],
+            ugp[volfracIdx(nmat, k)], k, gk );
+
+          mixtureDensity += ugp[densityIdx(nmat,k)];
         }
+        else
+          {
+            if (ugp[volfracIdx(nmat, k)] > 1.0e-04) {
+              a = std::max( a, mat_blk[k].compute< EOS::soundspeed >(
+                ugp[densityIdx(nmat, k)],
+                pgp[pressureIdx(nmat, k)], ugp[volfracIdx(nmat, k)], k, gk ) );
+            }
+          }
       }
+      if (use_mass_avg > 0) a /= mixtureDensity;
 
       dSV_r = geoFace(f,0) * (std::fabs(vn) + a);
 
