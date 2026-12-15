@@ -18,6 +18,7 @@
 #include <string>
 #include <iostream>
 #include <cstddef>
+#include <cstring>
 #include <unordered_set>
 #include <limits>
 #include <cmath>
@@ -26,6 +27,7 @@
 
 #include "Macro.hpp"
 #include "Transporter.hpp"
+#include "MeshMetadata.hpp"
 #include "Fields.hpp"
 #include "PDEStack.hpp"
 #include "UniPDF.hpp"
@@ -658,32 +660,22 @@ void
 Transporter::load( CkReductionMsg* msg )
 // *****************************************************************************
 // Reduction target: the mesh has been read from file on all PEs
-//! \param[in] msg Tuple reduction containing the mesh id, element count, and
+//! \param[in] msg Reduction containing the mesh id, element count, and
 //!   coordinate bounds across all compute nodes
 // *****************************************************************************
 {
-  CkReduction::tupleElement* result = nullptr;
-  int nresult = 0;
-  msg->toTuple( &result, &nresult );
+  Assert( static_cast< std::size_t >(msg->getSize()) == sizeof(MeshMetadata),
+          "Unexpected mesh metadata reduction message size" );
+  MeshMetadata metadata;
+  std::memcpy( &metadata, msg->getData(), sizeof(metadata) );
+  // Charm++'s generated reduction wrapper deletes msg after this returns.
 
-  #if defined(__clang__)
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wold-style-cast"
-    #pragma clang diagnostic ignored "-Wcast-align"
-  #endif
-
-  auto meshid = *(std::size_t*)result[0].data;
-  const auto nelem = *(std::size_t*)result[1].data;
+  auto meshid = metadata.meshid;
+  const auto nelem = metadata.nelem;
   const std::array< tk::real, 6 > bounds {{
-    *(tk::real*)result[2].data, *(tk::real*)result[3].data,
-    *(tk::real*)result[4].data, *(tk::real*)result[5].data,
-    *(tk::real*)result[6].data, *(tk::real*)result[7].data }};
-
-  #if defined(__clang__)
-    #pragma clang diagnostic pop
-  #endif
-
-  delete msg;
+    metadata.lower[0], metadata.upper[0],
+    metadata.lower[1], metadata.upper[1],
+    metadata.lower[2], metadata.upper[2] }};
 
   meshid /= static_cast< std::size_t >( CkNumNodes() );
   Assert( meshid < m_nelem.size(), "MeshId indexing out" );

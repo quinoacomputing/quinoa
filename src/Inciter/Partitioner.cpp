@@ -13,12 +13,14 @@
 // *****************************************************************************
 
 #include <algorithm>
+#include <cstring>
 #include <limits>
 #include <numeric>
 
 #include "NoWarning/kokkos_cr.hpp"
 
 #include "Partitioner.hpp"
+#include "MeshMetadata.hpp"
 #include "DerivedData.hpp"
 #include "Reorder.hpp"
 #include "MeshReader.hpp"
@@ -34,9 +36,59 @@ namespace inciter {
 
 extern ctr::InputDeck g_inputdeck;
 
+static CkReduction::reducerType MeshMetadataMerger;
+
+static CkReductionMsg*
+mergeMeshMetadata( int nmsg, CkReductionMsg** msgs )
+// *****************************************************************************
+// Aggregate mesh metadata during reduction across compute nodes
+//! \param[in] nmsg Number of reduction messages
+//! \param[in] msgs Reduction messages containing mesh metadata
+//! \return Aggregated mesh metadata for further reduction or delivery
+// *****************************************************************************
+{
+  Assert( nmsg > 0, "Cannot reduce an empty set of mesh metadata" );
+  Assert( static_cast< std::size_t >(msgs[0]->getSize()) ==
+            sizeof(MeshMetadata),
+          "Unexpected mesh metadata reduction message size" );
+
+  MeshMetadata result;
+  std::memcpy( &result, msgs[0]->getData(), sizeof(result) );
+
+  for (int m=1; m<nmsg; ++m) {
+    Assert( static_cast< std::size_t >(msgs[m]->getSize()) ==
+              sizeof(MeshMetadata),
+            "Unexpected mesh metadata reduction message size" );
+
+    MeshMetadata data;
+    std::memcpy( &data, msgs[m]->getData(), sizeof(data) );
+
+    result.meshid += data.meshid;
+    result.nelem += data.nelem;
+    for (std::size_t d=0; d<3; ++d) {
+      result.lower[d] = std::min( result.lower[d], data.lower[d] );
+      result.upper[d] = std::max( result.upper[d], data.upper[d] );
+    }
+  }
+
+  return CkReductionMsg::buildNew(
+    static_cast< int >(sizeof(result)), &result );
+}
+
 } // inciter::
 
 using inciter::Partitioner;
+
+void
+Partitioner::registerReducers()
+// *****************************************************************************
+// Configure Charm++ reduction types initiated by the partitioner
+//! \details Since this is an initnode routine, Charm++ executes it once on
+//!   every logical node early in startup, before the reducer is used.
+// *****************************************************************************
+{
+  MeshMetadataMerger = CkReduction::addReducer( mergeMeshMetadata );
+}
 
 Partitioner::Partitioner(
   std::size_t meshid,
@@ -188,27 +240,9 @@ Partitioner::Partitioner(
     }
   }
 
-  CkReduction::tupleElement meshdata[] = {
-    CkReduction::tupleElement( sizeof(std::size_t), &meshid,
-                               CkReduction::sum_ulong ),
-    CkReduction::tupleElement( sizeof(std::size_t), &nelem,
-                               CkReduction::sum_ulong ),
-    CkReduction::tupleElement( sizeof(tk::real), &lower[0],
-                               CkReduction::min_double ),
-    CkReduction::tupleElement( sizeof(tk::real), &upper[0],
-                               CkReduction::max_double ),
-    CkReduction::tupleElement( sizeof(tk::real), &lower[1],
-                               CkReduction::min_double ),
-    CkReduction::tupleElement( sizeof(tk::real), &upper[1],
-                               CkReduction::max_double ),
-    CkReduction::tupleElement( sizeof(tk::real), &lower[2],
-                               CkReduction::min_double ),
-    CkReduction::tupleElement( sizeof(tk::real), &upper[2],
-                               CkReduction::max_double )
-  };
-  auto msg = CkReductionMsg::buildFromTuple( meshdata, 8 );
-  msg->setCallback( m_cbp.get< tag::load >() );
-  contribute( msg );
+  const MeshMetadata meshdata{ meshid, nelem, lower, upper };
+  contribute( static_cast< int >(sizeof(meshdata)), &meshdata,
+              MeshMetadataMerger, m_cbp.get< tag::load >() );
 }
 
 void

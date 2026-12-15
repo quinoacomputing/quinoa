@@ -26,6 +26,7 @@ module partitioner {
   namespace inciter {
 
     nodegroup [migratable] Partitioner {
+      initnode void registerReducers();
       entry Partitioner(
         std::size_t meshid,
         const std::string& filename,

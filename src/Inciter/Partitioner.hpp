@@ -53,6 +53,9 @@ class Partitioner : public CBase_Partitioner {
         std::vector< std::size_t > >;
 
   public:
+    //! Configure Charm++ custom reduction types initiated by the partitioner
+    static void registerReducers();
+
     //! Constructor
     Partitioner( std::size_t meshid,
                  const std::string& filename,
