@@ -49,6 +49,7 @@ class MeshData {
 //! M2MTransfer chare-group which is inciter's interface to collidecharm
 class M2MTransfer : public CBase_M2MTransfer {
   private:
+    bool m_collisionInitialized;
     CollideHandle m_collideHandle;
     std::unordered_map<CmiUInt8, MeshData> proxyMap;
     int current_chunk;
@@ -91,7 +92,10 @@ class M2MTransfer : public CBase_M2MTransfer {
     void distributeCollisions(int nColl, Collision* colls);
 
     //! Pack/Unpack serialize member function for Charm
-    void pup(PUP::er& p) { p | m_collideHandle; }
+    void pup(PUP::er& p) {
+      p | m_collisionInitialized;
+      if (m_collisionInitialized) p | m_collideHandle;
+    }
     //! Pack/Unpack serialize operator| for Charm
     friend void operator|( PUP::er& p, M2MTransfer& m ) { m.pup(p); }
 };

@@ -45,12 +45,6 @@ genTransfer( std::size_t nmesh ) {
 
 } // inciter::
 
-namespace exam2m {
-
-extern CollideHandle collideHandle;
-
-} // exam2m::
-
 using inciter::Discretization;
 
 Discretization::Discretization(
@@ -215,8 +209,7 @@ Discretization::addRestartedMesh( CkCallback cb )
     // calls addMesh.  Without this, collideMgr on some PEs may not yet be
     // restored from checkpoint when the first collision messages arrive,
     // causing "group proxy not initialized" (CmiAbort / SIGSEGV on restart).
-    CollideSerialClientRestart(exam2m::collideHandle, exam2m::collisionHandler,
-      0);
+    exam2m::reinitializeCollisionClient();
     contribute( CkCallback(CkIndex_Discretization::collideRestartDone(), thisProxy) );
   }
   // Array elements must not use the chare_objs table

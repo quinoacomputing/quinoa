@@ -174,7 +174,7 @@ Partitioner::Partitioner(
   ownBndNodes( m_lid, m_bnode );
 
   // Collect mesh size and coordinate bounds across the distributed mesh
-  const auto nelem = m_ginpoel.size() / 4;
+  auto nelem = m_ginpoel.size() / 4;
   std::array< tk::real, 3 > lower;
   std::array< tk::real, 3 > upper;
   lower.fill( std::numeric_limits< tk::real >::max() );

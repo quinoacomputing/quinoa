@@ -64,7 +64,10 @@ LibMain::LibMain(CkArgMsg* msg) {
 }
 
 
-M2MTransfer::M2MTransfer() : current_chunk( 0 ) {}
+M2MTransfer::M2MTransfer() :
+  m_collisionInitialized( false ),
+  current_chunk( 0 )
+{}
 
 void M2MTransfer::initializeCollision(
   CkVector3d lower,
@@ -77,6 +80,9 @@ void M2MTransfer::initializeCollision(
 //! \param[in] cb Callback invoked after all group branches install the handle
 // *****************************************************************************
 {
+  if (m_collisionInitialized)
+    CkAbort("Collision detection has already been initialized\n");
+
   const MeshBounds bounds {{
     lower.x, upper.x, lower.y, upper.y, lower.z, upper.z }};
   const auto size = voxelSize( bounds,
@@ -98,7 +104,11 @@ void M2MTransfer::setCollisionHandle(
 //! \param[in] cb Callback invoked after all group branches install the handle
 // *****************************************************************************
 {
+  if (m_collisionInitialized)
+    CkAbort("Collision detection has already been initialized\n");
+
   m_collideHandle = collideHandle;
+  m_collisionInitialized = true;
   contribute( cb );
 }
 
@@ -107,6 +117,9 @@ void M2MTransfer::reinitializeCollisionClient()
 //  Restore the process-local collidecharm callback after restart
 // *****************************************************************************
 {
+  if (!m_collisionInitialized)
+    CkAbort("Cannot restore an uninitialized collision client\n");
+
   CollideSerialClientRestart(m_collideHandle, collisionHandler, 0);
 }
 
@@ -120,6 +133,9 @@ void M2MTransfer::addMesh(CkArrayID p, int elem, CkCallback cb)
 //!   be called during normal execution and when restarting from checkpoint.
 // *****************************************************************************
 {
+  if (!m_collisionInitialized)
+    CkAbort("Cannot register a mesh before collision initialization\n");
+
   auto id = static_cast<std::size_t>(CkGroupID(p).idx);
   if (proxyMap.count(id) == 0) {
     CkArrayOptions opts;
