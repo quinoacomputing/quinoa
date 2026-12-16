@@ -73,7 +73,10 @@ class M2MTransfer : public CBase_M2MTransfer {
       #pragma clang diagnostic ignored "-Wundefined-func-template"
     #endif
     //! Migrate constructor
-    explicit M2MTransfer( CkMigrateMessage* m ) : CBase_M2MTransfer( m ) {}
+    explicit M2MTransfer( CkMigrateMessage* m ) :
+      CBase_M2MTransfer( m ),
+      m_collisionInitialized( false ),
+      current_chunk( 0 ) {}
     #if defined(__clang__)
       #pragma clang diagnostic pop
     #endif
@@ -92,10 +95,9 @@ class M2MTransfer : public CBase_M2MTransfer {
     void distributeCollisions(int nColl, Collision* colls);
 
     //! Pack/Unpack serialize member function for Charm
-    void pup(PUP::er& p) {
-      p | m_collisionInitialized;
-      if (m_collisionInitialized) p | m_collideHandle;
-    }
+    //! \details Collision state is not saved: Transporter rebuilds it on
+    //!   restart, and meshes then re-register through addMesh.
+    void pup(PUP::er&) {}
     //! Pack/Unpack serialize operator| for Charm
     friend void operator|( PUP::er& p, M2MTransfer& m ) { m.pup(p); }
 };

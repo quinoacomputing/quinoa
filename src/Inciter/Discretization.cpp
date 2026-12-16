@@ -202,14 +202,11 @@ Discretization::addRestartedMesh( CkCallback cb )
     cb.send();
   } else {
     // Store the callback so collideRestartDone() (element 0) can forward it
-    // to addMesh once all PEs have finished reinitClient.
+    // to addMesh once all chares of this mesh have reached this point.
     m_restartcb = cb;
-    // Reinitialize the collision client on this PE's collideMgr branch.
-    // Contribute to a barrier so ALL PEs finish reinitClient before element 0
-    // calls addMesh.  Without this, collideMgr on some PEs may not yet be
-    // restored from checkpoint when the first collision messages arrive,
-    // causing "group proxy not initialized" (CmiAbort / SIGSEGV on restart).
-    exam2m::reinitializeCollisionClient();
+    // Collision detection has already been rebuilt by Transporter::resume().
+    // This barrier makes element 0 call addMesh only after every chare of
+    // this mesh has restarted.
     contribute( CkCallback(CkIndex_Discretization::collideRestartDone(), thisProxy) );
   }
   // Array elements must not use the chare_objs table
@@ -219,7 +216,7 @@ Discretization::addRestartedMesh( CkCallback cb )
 void
 Discretization::collideRestartDone()
 // *****************************************************************************
-// Called on element 0 once every chare has finished CollideSerialClientRestart
+// Called once every chare of this mesh has restarted; element 0 calls addMesh
 // *****************************************************************************
 {
   if (thisIndex == 0) {

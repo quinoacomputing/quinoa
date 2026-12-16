@@ -97,7 +97,7 @@ class Discretization : public CBase_Discretization {
     //! Register mesh with mesh-transfer lib
     void addRestartedMesh( CkCallback cb );
 
-    //! Barrier target: all PEs done with CollideSerialClientRestart
+    //! Barrier target: all chares of this mesh have restarted
     void collideRestartDone();
 
     //! Start computing new mesh veloctity for ALE mesh motion

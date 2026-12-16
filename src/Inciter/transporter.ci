@@ -70,6 +70,7 @@ module transporter {
       entry [reductiontarget] void collectDtAndForces( CkReductionMsg* advMsg );
       entry [reductiontarget] void diagnostics( CkReductionMsg* msg );
       entry void resume();
+      entry [reductiontarget] void resumeSchemes();
       entry [reductiontarget] void checkpoint( std::size_t finished,
                                                std::size_t meshid );
       entry [reductiontarget] void finish( std::size_t meshid );

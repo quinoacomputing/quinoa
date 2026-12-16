@@ -211,6 +211,9 @@ class Transporter : public CBase_Transporter {
     //! Resume execution from checkpoint/restart files
     void resume();
 
+    //! Continue time stepping on all meshes after checkpoint/restart
+    void resumeSchemes();
+
     //! Save checkpoint/restart files
     void checkpoint( std::size_t finished, std::size_t meshid );
 
@@ -249,6 +252,7 @@ class Transporter : public CBase_Transporter {
       p | m_nelem;
       p | m_npoin;
       p | m_meshbounds;
+      p | m_nrestart;
       // returning from checkpoint
       if (p.isUnpacking()) m_finished.resize( m_nchare.size(), 0 );
       p | m_meshvol;
@@ -315,6 +319,8 @@ class Transporter : public CBase_Transporter {
     std::vector< std::size_t > m_npoin;
     //!< Coordinate bounds per mesh: xmin, xmax, ymin, ymax, zmin, zmax
     std::vector< std::array< tk::real, 6 > > m_meshbounds;
+    //! Number of restarts seen, used to detect returning from a checkpoint
+    int m_nrestart;
     //!< Nonzero if finished with timestepping (one per mesh)
     std::vector< std::size_t > m_finished;
     //! Total mesh volume (one per mesh)

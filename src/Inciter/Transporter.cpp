@@ -86,6 +86,7 @@ Transporter::Transporter() :
   m_nelem( m_nchare.size() ),
   m_npoin(),
   m_meshbounds( m_nchare.size() ),
+  m_nrestart( 0 ),
   m_finished( m_nchare.size(), 0 ),
   m_meshvol( m_nchare.size() ),
   m_minstat( m_nchare.size() ),
@@ -1687,13 +1688,33 @@ Transporter::resume()
 // *****************************************************************************
 {
   if (std::any_of(begin(m_finished), end(m_finished), [](auto f){return !f;})) {
-    // If just restarted from a checkpoint, Main( CkMigrateMessage* msg ) has
-    // increased nrestart in g_inputdeck, but only on PE 0, so broadcast.
     auto nrestart = g_inputdeck.get< tag::cmd, tag::io, tag::nrestart >();
-    for (std::size_t i=0; i<m_nelem.size(); ++i)
-      m_scheme[i].bcast< Scheme::evalLB >( nrestart );
+    if (nrestart != m_nrestart) {
+      // Just restarted from a checkpoint: rebuild collision detection. The
+      // restored copy cannot be reused, because Charm++ restores part of it
+      // with a hard-coded voxel grid instead of the one we set up.
+      m_nrestart = nrestart;
+      exam2m::initializeCollision( m_meshbounds[0],
+        CkCallback( CkReductionTarget(Transporter,resumeSchemes),
+                    thisProxy ) );
+    } else {
+      resumeSchemes();
+    }
   } else
     mainProxy.finalize();
+}
+
+void
+Transporter::resumeSchemes()
+// *****************************************************************************
+// Continue time stepping on all meshes after checkpoint/restart
+// *****************************************************************************
+{
+  // If just restarted from a checkpoint, Main( CkMigrateMessage* msg ) has
+  // increased nrestart in g_inputdeck, but only on PE 0, so broadcast.
+  auto nrestart = g_inputdeck.get< tag::cmd, tag::io, tag::nrestart >();
+  for (std::size_t i=0; i<m_nelem.size(); ++i)
+    m_scheme[i].bcast< Scheme::evalLB >( nrestart );
 }
 
 void
