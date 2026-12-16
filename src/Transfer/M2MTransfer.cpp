@@ -3,6 +3,7 @@
 #include "M2MTransfer.hpp"
 #include "TransferDetails.hpp"
 
+#include <algorithm>
 #include <cassert>
 
 namespace exam2m {
@@ -34,10 +35,11 @@ void collisionHandler( [[maybe_unused]] void *param,
   #pragma clang diagnostic ignored "-Wvla-extension"
 #endif
 
-void initializeCollision( const MeshBounds& bounds, CkCallback cb ) {
+void initializeCollision( const MeshBounds& bounds, std::size_t nelem,
+                          CkCallback cb ) {
   const CkVector3d lower( bounds[0], bounds[2], bounds[4] );
   const CkVector3d upper( bounds[1], bounds[3], bounds[5] );
-  m2mtransferProxy[0].initializeCollision( lower, upper, cb );
+  m2mtransferProxy[0].initializeCollision( lower, upper, nelem, cb );
 }
 
 void reinitializeCollisionClient() {
@@ -72,11 +74,13 @@ M2MTransfer::M2MTransfer() :
 void M2MTransfer::initializeCollision(
   CkVector3d lower,
   CkVector3d upper,
+  std::size_t nelem,
   CkCallback cb )
 // *****************************************************************************
-//  Create a collision grid from the background-mesh bounds
+//  Create a collision grid from the background-mesh bounds and size
 //! \param[in] lower Lower coordinate bounds of the background mesh
 //! \param[in] upper Upper coordinate bounds of the background mesh
+//! \param[in] nelem Number of elements in the background mesh
 //! \param[in] cb Callback invoked after all group branches install the handle
 // *****************************************************************************
 {
@@ -85,8 +89,8 @@ void M2MTransfer::initializeCollision(
 
   const MeshBounds bounds {{
     lower.x, upper.x, lower.y, upper.y, lower.z, upper.z }};
-  const auto size = voxelSize( bounds,
-    static_cast< std::size_t >( CkNumPes() ) );
+  const auto target = std::max< std::size_t >( 1, nelem / elemPerVoxel );
+  const auto size = voxelSize( bounds, target );
   const CollideGrid3d gridMap(
     lower, CkVector3d(size[0], size[1], size[2]) );
   const auto collideHandle = CollideCreate(

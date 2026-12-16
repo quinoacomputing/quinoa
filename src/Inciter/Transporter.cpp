@@ -729,6 +729,7 @@ Transporter::load( CkReductionMsg* msg )
     // workers
     exam2m::initializeCollision(
       m_meshbounds[0],
+      m_nelem[0],
       CkCallback(
         CkIndex_Transporter::collisionInitialized(), thisProxy ) );
   }
@@ -1694,7 +1695,7 @@ Transporter::resume()
       // restored copy cannot be reused, because Charm++ restores part of it
       // with a hard-coded voxel grid instead of the one we set up.
       m_nrestart = nrestart;
-      exam2m::initializeCollision( m_meshbounds[0],
+      exam2m::initializeCollision( m_meshbounds[0], m_nelem[0],
         CkCallback( CkReductionTarget(Transporter,resumeSchemes),
                     thisProxy ) );
     } else {

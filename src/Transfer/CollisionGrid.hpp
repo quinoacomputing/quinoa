@@ -20,6 +20,14 @@ namespace exam2m {
 //! Coordinate bounds ordered as xmin, xmax, ymin, ymax, zmin, zmax
 using MeshBounds = std::array< tk::real, 6 >;
 
+//! Target number of background-mesh elements per collision voxel
+//! \details The voxel count scales with mesh size. The search inside a voxel
+//!   costs about n log n, so voxels only need to be small enough to spread
+//!   the work across PEs, and large enough that per-voxel messaging overhead
+//!   and boxes duplicated across voxel boundaries stay small. 2000 is an
+//!   initial estimate, not a tuned value.
+inline constexpr std::size_t elemPerVoxel = 2000;
+
 //! Compute a cubic collision-voxel size from background-mesh bounds
 //! \param[in] bounds Coordinate bounds of the background mesh
 //! \param[in] target Target number of voxels within the bounding box

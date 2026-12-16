@@ -17,6 +17,7 @@ module m2mtransfer {
 
       entry void initializeCollision(CkVector3d lower,
                                      CkVector3d upper,
+                                     std::size_t nelem,
                                      CkCallback cb);
       entry void setCollisionHandle(CollideHandle collideHandle,
                                     CkCallback cb);

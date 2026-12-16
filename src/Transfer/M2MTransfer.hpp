@@ -14,7 +14,8 @@ namespace exam2m {
 void collisionHandler( [[maybe_unused]] void *param,
                         int nColl,
                         Collision *colls );
-void initializeCollision( const MeshBounds& bounds, CkCallback cb );
+void initializeCollision( const MeshBounds& bounds, std::size_t nelem,
+                          CkCallback cb );
 void reinitializeCollisionClient();
 void addMesh(CkArrayID p, int elem, CkCallback cb);
 void setSourceTets(CkArrayID p, int index, std::vector< std::size_t >* inpoel, tk::UnsMesh::Coords* coords, const tk::Fields& u);
@@ -60,9 +61,10 @@ class M2MTransfer : public CBase_M2MTransfer {
     //! Constructor
     M2MTransfer();
 
-    //! Create a collision grid from the background-mesh bounds
+    //! Create a collision grid from the background-mesh bounds and size
     void initializeCollision( CkVector3d lower,
                               CkVector3d upper,
+                              std::size_t nelem,
                               CkCallback cb );
 
     //! Install the collision handle on this group branch
