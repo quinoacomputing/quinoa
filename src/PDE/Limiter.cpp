@@ -616,6 +616,7 @@ VertexBasedMultiMat_P1(
               for (std::size_t i=0; i<3; ++i)
                 for (std::size_t j=0; j<3; ++j)
                   vars.push_back(deformIdx(nmat, solidx[k], i, j));
+              vars.push_back(epsPIdx(nmat, solidx[k]));
             }
             VertexBasedLimiting(U, esup, inpoel, e, rdof, phic, vars);
 
@@ -1846,12 +1847,16 @@ void consistentMultiMatLimiting_P1(
             U(e,volfracDofIdx(nmat, k, rdof, idof));
       }
       if (solidx[k] > 0)
+      {
         for (std::size_t i=0; i<3; ++i)
           for (std::size_t j=0; j<3; ++j)
           {
             for (std::size_t idof=1; idof<rdof; ++idof)
               U(e,deformDofIdx(nmat,solidx[k],i,j,rdof,idof)) = 0.0;
           }
+        for (std::size_t idof=1; idof<rdof; ++idof)
+          U(e,epsPDofIdx(nmat,solidx[k],rdof,idof)) = 0.0;
+      }
     }
 
     // 2. same limiter for all volume-fractions and densities
@@ -1861,9 +1866,12 @@ void consistentMultiMatLimiting_P1(
       phic_p1[densityIdx(nmat, k)] = phi_al_p1;
       phic_p1[energyIdx(nmat, k)] = phi_al_p1;
       if (solidx[k] > 0)
+      {
         for (std::size_t i=0; i<3; ++i)
           for (std::size_t j=0; j<3; ++j)
             phic_p1[deformIdx(nmat,solidx[k],i,j)] = phi_al_p1;
+        phic_p1[epsPIdx(nmat,solidx[k])] = phi_al_p1;
+      }
     }
     if(rdof > 4)
     {
@@ -1873,9 +1881,12 @@ void consistentMultiMatLimiting_P1(
         phic_p2[densityIdx(nmat, k)] = phi_al_p2;
         phic_p2[energyIdx(nmat, k)] = phi_al_p2;
         if (solidx[k] > 0)
+        {
           for (std::size_t i=0; i<3; ++i)
             for (std::size_t j=0; j<3; ++j)
               phic_p2[deformIdx(nmat,solidx[k],i,j)] = phi_al_p2;
+          phic_p2[epsPIdx(nmat,solidx[k])] = phi_al_p2;
+        }
       }
     }
   }
@@ -2264,9 +2275,10 @@ void PositivityBoundsMultiMat(
       std::min(phic_bound[energyIdx(nmat, k)], phi_rhoe);
     // Evaluate the limiting coefficient for material pressure
     rho = std::max(min, rho);
-    auto min_pre = std::max(min, state[volfracIdx(nmat, k)] *
+    auto min_pre = state[volfracIdx(nmat, k)] *
       mat_blk[k].compute< EOS::min_eff_pressure >(min, rho,
-      state[volfracIdx(nmat, k)]));
+      state[volfracIdx(nmat, k)]);
+    if (!mat_blk[k].allowsTension()) min_pre = std::max(min, min_pre);
     auto pre = sprim[pressureIdx(nmat, k)];
     auto pre_avg = P(e, pressureDofIdx(nmat, k, rdof, 0));
     phi_pre = PositivityFunction(min_pre, pre, pre_avg);
@@ -2408,9 +2420,10 @@ void PositivityPreservingMultiMat_FV(
           + B[1]*U(e,densityDofIdx(nmat,i,rdof,1))
           + B[2]*U(e,densityDofIdx(nmat,i,rdof,2))
           + B[3]*U(e,densityDofIdx(nmat,i,rdof,3));
-        auto min_pre = std::max(min, U(e,volfracDofIdx(nmat,i,rdof,0)) *
+        auto min_pre = U(e,volfracDofIdx(nmat,i,rdof,0)) *
           mat_blk[i].compute< EOS::min_eff_pressure >(min, rho,
-          U(e,volfracDofIdx(nmat,i,rdof,0))));
+          U(e,volfracDofIdx(nmat,i,rdof,0)));
+        if (!mat_blk[i].allowsTension()) min_pre = std::max(min, min_pre);
         auto pre = B[0]*P(e,pressureDofIdx(nmat,i,rdof,0))
           + B[1]*P(e,pressureDofIdx(nmat,i,rdof,1))
           + B[2]*P(e,pressureDofIdx(nmat,i,rdof,2))

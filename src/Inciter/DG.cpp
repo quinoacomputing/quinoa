@@ -2818,22 +2818,51 @@ DG::compute_jacobian_stage( std::size_t e,
     const std::size_t max_tries = 4;
     auto rim = DG::compute_stiff_rhs_local(e, x);
 
+    // Central differences: error scales with h^2*f''' instead of h*f'' for
+    // one-sided differences, which matters here because the stiff RHS
+    // (yield-law hardening term in particular) has large curvature near
+    // eps_p=0. enforceStiffBounds may clamp either perturbed state, so
+    // recompute the effective step from the clamped state and fall back to
+    // a one-sided difference if the two effective steps differ enormously
+    // (e.g. one side got clamped hard against a bound).
     for (std::size_t j=0; j<n; ++j) {
       tk::real dx = eta * std::max(std::abs(x[j]), scale);
       bool success = false;
 
       for (std::size_t itry=0; itry<max_tries; ++itry) {
-        auto x_perturb = x;
-        x_perturb[j] += dx;
-        g_dgpde[d->MeshId()].enforceStiffBounds( e, m_u, x_perturb );
+        auto x_plus = x;
+        x_plus[j] += dx;
+        g_dgpde[d->MeshId()].enforceStiffBounds( e, m_u, x_plus );
 
-        tk::real heff = x_perturb[j] - x[j];
-        if (std::abs(heff) > min_heff) {
-          auto rim_perturb = DG::compute_stiff_rhs_local(e, x_perturb);
+        auto x_minus = x;
+        x_minus[j] -= dx;
+        g_dgpde[d->MeshId()].enforceStiffBounds( e, m_u, x_minus );
+
+        tk::real heff_plus = x_plus[j] - x[j];
+        tk::real heff_minus = x[j] - x_minus[j];
+
+        if (std::abs(heff_plus) > min_heff && std::abs(heff_minus) > min_heff) {
+          auto rim_plus = DG::compute_stiff_rhs_local(e, x_plus);
+          auto rim_minus = DG::compute_stiff_rhs_local(e, x_minus);
 
           for (std::size_t i=0; i<n; ++i)
-            jrim[i*n + j] = (rim_perturb[i] - rim[i]) / heff;
+            jrim[i*n + j] =
+              (rim_plus[i] - rim_minus[i]) / (heff_plus + heff_minus);
 
+          success = true;
+          break;
+        }
+        if (std::abs(heff_plus) > min_heff) {
+          auto rim_plus = DG::compute_stiff_rhs_local(e, x_plus);
+          for (std::size_t i=0; i<n; ++i)
+            jrim[i*n + j] = (rim_plus[i] - rim[i]) / heff_plus;
+          success = true;
+          break;
+        }
+        if (std::abs(heff_minus) > min_heff) {
+          auto rim_minus = DG::compute_stiff_rhs_local(e, x_minus);
+          for (std::size_t i=0; i<n; ++i)
+            jrim[i*n + j] = (rim[i] - rim_minus[i]) / heff_minus;
           success = true;
           break;
         }
@@ -2883,8 +2912,21 @@ DG::nonlinear_newton_stage( std::size_t e,
   tk::real abs_err = abs_tol + 1.0;
   bool solver_success = true;
 
+  // Bounds (e.g. eps_p >= 0) are enforced on every Newton trial iterate via
+  // enforceStiffBounds() below, but stage_base/x as received here come from
+  // the explicit substep (advection + limiting) and may carry a small
+  // numerical undershoot past the bound (e.g. a slightly negative eps_p at
+  // a material interface). Since the stiff source that drives eps_p is
+  // strictly non-negative, such an undershoot has no feasible solution with
+  // x>=0 and otherwise leaves an irreducible residual that stalls Newton
+  // forever. Clamp the incoming state consistently with the bound enforced
+  // on every subsequent iterate.
+  auto stage_base_bnd = stage_base;
+  g_dgpde[d->MeshId()].enforceStiffBounds( e, m_u, x );
+  g_dgpde[d->MeshId()].enforceStiffBounds( e, m_u, stage_base_bnd );
+
   std::vector< tk::real > f =
-    DG::nonlinear_func_stage(e, x, stage_base, aii);
+    DG::nonlinear_func_stage(e, x, stage_base_bnd, aii);
 
   abs_err = 0.0;
   for (std::size_t i=0; i<n; ++i) abs_err += f[i]*f[i];
@@ -2941,7 +2983,7 @@ DG::nonlinear_newton_stage( std::size_t e,
 
       g_dgpde[d->MeshId()].enforceStiffBounds( e, m_u, xtest );
 
-      ftest = DG::nonlinear_func_stage(e, xtest, stage_base, aii);
+      ftest = DG::nonlinear_func_stage(e, xtest, stage_base_bnd, aii);
 
       tk::real err = 0.0;
       for (std::size_t i=0; i<n; ++i) err += ftest[i]*ftest[i];
@@ -3009,6 +3051,51 @@ DG::nonlinear_newton_stage( std::size_t e,
     printf("Total iterations: %lu\n", niter);
     printf("Relative error: %e\n", rel_err);
     printf("Absolute error: %e\n", abs_err);
+
+    // Dump the failing element's stiff state so the actual pathological
+    // values (alpha, g_ij, eps_p, and the stiff-RHS source terms actually
+    // being fed to Newton) can be inspected, since periodic field output
+    // does not have fine enough time resolution to catch the exact instant
+    // Newton stalls. The stiff RHS itself (rim) already reflects whatever
+    // rel_factor/a_tilde suppression was applied inside stiff_rhs(), so
+    // there is no need to duplicate the yield-law math here.
+    {
+      auto nmat = g_inputdeck.get< tag::multimat, tag::nmat >();
+      const auto& solidx = g_inputdeck.get< tag::matidxmap, tag::solidx >();
+      const auto rdof = g_inputdeck.get< tag::rdof >();
+      const auto diag_ndof = g_inputdeck.get< tag::ndof >();
+      bool hardening =
+        g_inputdeck.get< tag::multimat, tag::strain_hardening >();
+      auto rim = DG::compute_stiff_rhs_local(e, x);
+      std::size_t ksld = 0;
+      for (std::size_t k=0; k<nmat; ++k) {
+        if (solidx[k] == 0) continue;
+        tk::real alpha = m_u(e, volfracDofIdx(nmat, k, rdof, 0));
+
+        std::array< std::array< tk::real, 3 >, 3 > g{}, rim_g{};
+        for (std::size_t i=0; i<3; ++i)
+          for (std::size_t j=0; j<3; ++j) {
+            g[i][j] = x[solidTensorIdx(ksld,i,j)*diag_ndof];
+            rim_g[i][j] = rim[solidTensorIdx(ksld,i,j)*diag_ndof];
+          }
+        // eps_p has no packed-local slot when strain hardening is off
+        tk::real eps_p = hardening ? x[solidEpsPIdx(ksld)*diag_ndof] : 0.0;
+        tk::real rim_eps_p =
+          hardening ? rim[solidEpsPIdx(ksld)*diag_ndof] : 0.0;
+
+        printf("  material %lu: alpha=%.6e eps_p=%.6e rim_eps_p=%.6e\n",
+          k, alpha, eps_p, rim_eps_p);
+        printf("  g = [%.6e %.6e %.6e; %.6e %.6e %.6e; %.6e %.6e %.6e]\n",
+          g[0][0], g[0][1], g[0][2], g[1][0], g[1][1], g[1][2],
+          g[2][0], g[2][1], g[2][2]);
+        printf("  rim_g = [%.6e %.6e %.6e; %.6e %.6e %.6e; %.6e %.6e %.6e]\n",
+          rim_g[0][0], rim_g[0][1], rim_g[0][2],
+          rim_g[1][0], rim_g[1][1], rim_g[1][2],
+          rim_g[2][0], rim_g[2][1], rim_g[2][2]);
+        ksld++;
+      }
+    }
+
     Throw("At element " + std::to_string(e) +
           " stage nonlinear solver was not able to converge. Error(rel/abs) = " +
           std::to_string(rel_err) + "/" + std::to_string(abs_err));

@@ -22,6 +22,7 @@
 #include "Reconstruction.hpp"
 #include "Inciter/InputDeck/InputDeck.hpp"
 #include "MultiMat/MiscMultiMatFns.hpp"
+#include "MultiMat/MultiMatIndexing.hpp"
 #include "EoS/GetMatProp.hpp"
 
 namespace inciter {

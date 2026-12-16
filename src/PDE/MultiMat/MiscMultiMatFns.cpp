@@ -196,7 +196,20 @@ cleanTraceMultiMat(
         //    (effective) pressure is negative
         (solidx[k] == 0 && solidx[kmax] == 0 && matExists(alk) &&
         pk < mat_blk[k].compute< EOS::min_eff_pressure >(1e-12,
-        U(e, densityDofIdx(nmat, k, rdof, 0)), alk))
+        U(e, densityDofIdx(nmat, k, rdof, 0)), alk)) ||
+        // 3. if current material is solid AND its volume fraction is below
+        //    the (wider) solid-specific trace threshold AND its g-tensor
+        //    has actually degraded into a non-physical state. The alpha
+        //    check alone is not sufficient: gating on alpha only meant a
+        //    solid sitting near/below this threshold with an otherwise
+        //    fine tensor got reset on every single stage, since alpha
+        //    itself does not change from the reset -- each such "clean"
+        //    reset is itself a discontinuity, which forced dt down to the
+        //    floor trying to resolve self-inflicted noise. Requiring the
+        //    tensor to actually be bad makes this a rare, targeted repair
+        //    instead of a per-stage stomp.
+        (solidx[k] > 0 && alk < volfracSolidResetLim() &&
+        solidTensorUnphysical(nmat, k, e, U))
       )
         ctm_element = true;
 
@@ -204,8 +217,25 @@ cleanTraceMultiMat(
         tk::real prelax(0.0);
         std::array< std::array< tk::real, 3 >, 3 > gmat {{}};
         if (solidx[k] > 0) {
-          // for solids, reset deformation gradient and stress
-          resetSolidTensors(nmat, k, e, U, P);
+          // Reset deformation gradient and stress if the g-tensor has
+          // actually degraded (condition 3) -- ctm_element can also be true
+          // here purely because alk < volfracPRelaxLim() (condition 1,
+          // which is not solid-specific), so this check is still needed
+          // even though condition 3 above already screens for it --
+          // otherwise every solid cell below that fluid-oriented 1% cutoff
+          // gets its (possibly perfectly fine) tensor state stomped every
+          // stage.
+          // Trace solids (alk < volfracPRelaxLim(), condition 1) are
+          // hard-snapped to a spherical g with zero stress on every stage,
+          // exactly as in develop, so degraded g cannot persist in the thin
+          // interface band and advect into bulk cells. Other cells (reached
+          // only through condition 3) get the blended repair.
+          if (alk < volfracPRelaxLim()) {
+            resetSolidTensors(nmat, k, e, U, P, true);
+          }
+          else if (solidTensorUnphysical(nmat, k, e, U)) {
+            resetSolidTensors(nmat, k, e, U, P);
+          }
           for (std::size_t i=0; i<3; ++i)
             for (std::size_t j=0; j<3; ++j)
               gmat[i][j] = U(e, deformDofIdx(nmat, solidx[k], i, j, rdof, 0));
@@ -245,9 +275,16 @@ cleanTraceMultiMat(
         auto arhoEmat = mat_blk[k].compute< EOS::totalenergy >(arhomat, u, v, w,
           alk*prelax, alk, gmat);
 
-        // total energy flux into majority material
-        d_arE += (U(e, energyDofIdx(nmat, k, rdof, 0))
-          - arhoEmat);
+        // total energy flux into majority material. The stored energy being
+        // fluxed out here can have gone non-finite (e.g. from a stiff
+        // plasticity blowup in a trace solid), unlike alk/arhomat above which
+        // are explicitly guarded -- flux the freshly-computed finite
+        // arhoEmat instead in that case, since there is then nothing
+        // physical left to flux out and the overwrite below replaces it with
+        // arhoEmat anyway.
+        auto arhoEmat_raw = U(e, energyDofIdx(nmat, k, rdof, 0));
+        if (!std::isfinite(arhoEmat_raw)) arhoEmat_raw = arhoEmat;
+        d_arE += (arhoEmat_raw - arhoEmat);
 
         // update state of trace material
         U(e, volfracDofIdx(nmat, k, rdof, 0)) = alk;
@@ -698,13 +735,121 @@ timeStepSizeViscousFV(
   return mindt;
 }
 
+bool
+solidTensorUnphysical(
+  std::size_t nmat,
+  std::size_t k,
+  std::size_t e,
+  const tk::Fields& U )
+// *****************************************************************************
+//  Check if a solid's deformation gradient tensor is physically implausible
+//! \param[in] nmat Number of materials in this PDE system
+//! \param[in] k Material id whose deformation gradient is checked
+//! \param[in] e Id of element whose solution is checked
+//! \param[in] U High-order solution vector
+//! \return true if this material's g-tensor is degenerate/non-finite and
+//!   warrants a reset; false if it is in a plausible range and should be
+//!   left alone (e.g. a low-volume-fraction solid that is otherwise fine)
+// *****************************************************************************
+{
+  const auto& solidx = g_inputdeck.get< tag::matidxmap, tag::solidx >();
+  const auto rdof = g_inputdeck.get< tag::rdof >();
+
+  if (solidx[k] == 0) return false; // fluid: nothing to check here
+
+  std::array<std::array<tk::real,3>,3> g{};
+  for (size_t i=0;i<3;++i)
+    for (size_t j=0;j<3;++j)
+      g[i][j] = U(e, deformDofIdx(nmat, solidx[k], i, j, rdof, 0));
+
+  return degenerateDeformGrad(g);
+}
+
+bool
+degenerateDeformGrad(
+  const std::array< std::array< tk::real, 3 >, 3 >& g )
+// *****************************************************************************
+//  Check if a locally-extracted deformation gradient tensor is degenerate
+//! \param[in] g Inverse deformation gradient tensor
+//! \return true if g is degenerate/non-finite and should not be trusted for
+//!   stress/sound-speed evaluation; false if it is in a plausible range
+// *****************************************************************************
+{
+  // det(g) = J^{-1} should be O(1) for any physically reasonable
+  // deformation. Outside this range, g has degraded from advection/flux
+  // noise rather than reflecting real material deformation.
+  auto detg = tk::determinant(g);
+  if (!std::isfinite(detg) || detg < 1e-3 || detg > 1e3) return true;
+
+  // det(g) alone misses a highly anisotropic g that keeps det(g) in-band
+  // (e.g. singular values O(10)/O(1)/O(1e-3)) yet is just as unphysical --
+  // every observed Newton-convergence failure had det(g) in [1e-3,1e3] but
+  // a condition number in the thousands. gAnisotropyRatio() catches that.
+  auto anisotropy = gAnisotropyRatio(g);
+  return (!std::isfinite(anisotropy) || anisotropy > 650.0);
+}
+
+tk::real
+gAnisotropyRatio(
+  const std::array< std::array< tk::real, 3 >, 3 >& g )
+// *****************************************************************************
+//  Anisotropy ratio of a deformation gradient tensor
+//! \param[in] g Inverse deformation gradient tensor
+//! \return ||g||_F^3 / (3^1.5 * |det(g)|): 1 for g proportional to a
+//!   rotation, growing rapidly with anisotropy.
+// *****************************************************************************
+{
+  auto detg = tk::determinant(g);
+  tk::real froNorm2 = 0.0;
+  for (std::size_t i=0; i<3; ++i)
+    for (std::size_t j=0; j<3; ++j)
+      froNorm2 += g[i][j]*g[i][j];
+  return std::pow(froNorm2/3.0, 1.5) / std::abs(detg);
+}
+
+std::array< std::array< tk::real, 3 >, 3 >
+isotropicTarget(
+  const std::array< std::array< tk::real, 3 >, 3 >& g )
+// *****************************************************************************
+//  Closest well-behaved isotropic (volume-preserving) tensor to a given
+//  deformation gradient tensor
+//! \param[in] g Inverse deformation gradient tensor
+//! \return det(g)^(1/3) * I, smoothly blended toward I as det(g) approaches
+//!   or falls outside a plausible range
+//! \details Used by resetSolidTensors()'s blended repair. The det(g) blend
+//!   (full trust more than half a decade inside [1e-3,1e3], smoothstepped
+//!   to zero at those edges) avoids a discontinuous target there.
+// *****************************************************************************
+{
+  auto detg = tk::determinant(g);
+  tk::real gii;
+  if (!std::isfinite(detg) || detg <= 0.0) {
+    gii = 1.0;
+  } else {
+    constexpr tk::real log_lo = -3.0, log_hi = 3.0;
+    constexpr tk::real log_margin = 0.5;
+    tk::real logd = std::log10(detg);
+    tk::real dist_det = std::min(logd-log_lo, log_hi-logd);
+    tk::real t_det = std::clamp(dist_det/log_margin, 0.0, 1.0);
+    tk::real w_det = t_det*t_det*(3.0-2.0*t_det);
+    tk::real gii_phys = std::pow(detg, 1.0/3.0); // = J^{-1/3} > 0
+    gii = w_det*gii_phys + (1.0-w_det)*1.0;
+  }
+
+  std::array< std::array< tk::real, 3 >, 3 > target{{}};
+  for (std::size_t i=0; i<3; ++i)
+    target[i][i] = gii;
+  return target;
+}
+
 void
 resetSolidTensors(
   std::size_t nmat,
   std::size_t k,
   std::size_t e,
   tk::Fields& U,
-  tk::Fields& P )
+  tk::Fields& P,
+  bool hard )
 // *****************************************************************************
 //  Reset the solid tensors
 //! \param[in] nmat Number of materials in this PDE system
@@ -712,6 +857,16 @@ resetSolidTensors(
 //! \param[in] e Id of element whose solution is to be limited
 //! \param[in/out] U High-order solution vector which gets modified
 //! \param[in/out] P High-order vector of primitives which gets modified
+//! \param[in] hard If true, snap g/stress/eps_p to the spherical target in one
+//!   step (develop's behavior, used for trace cells); otherwise blend
+//! \details If not hard, always blends toward the clean target by solidResetRelaxFactor()
+//!   rather than snapping to it in one step: a hard snap makes the face flux
+//!   at the very next stage jump by the full error, large enough to blow up
+//!   a neighboring element's Newton solve or collapse dt. This is only
+//!   invoked when solidTensorUnphysical() (condition 3 in
+//!   cleanTraceMultiMat()) flags a genuinely degenerate g-tensor, so the
+//!   blend is given a further chance to converge on each subsequent stage
+//!   that the tensor keeps re-triggering the check.
 // *****************************************************************************
 {
   const auto& solidx = g_inputdeck.get< tag::matidxmap, tag::solidx >();
@@ -731,22 +886,72 @@ resetSolidTensors(
       g[i][j] = g[j][i] = sij;
     }
 
-  // Robust determinant and spherical replacement
-  // Clamp to avoid NaNs; eps should be small but > 0
-  auto detg = std::max(1e-18, tk::determinant(g));
-  const tk::real new_gii = std::pow(detg, 1.0/3.0); // = J^{-1/3} > 0
+  if (hard) {
+    // Same recipe as develop: clamp det, spherical replacement, zero
+    // deviatoric stress (not pressure) and higher DOFs, plus zero eps_p.
+    auto detg = std::max(1e-18, tk::determinant(g));
+    const tk::real new_gii = std::pow(detg, 1.0/3.0);
+    for (size_t i=0;i<3;++i)
+      for (size_t j=0;j<3;++j) {
+        U(e, deformDofIdx(nmat, solidx[k], i, j, rdof, 0)) =
+          (i==j) ? new_gii : 0.0;
+        P(e, stressDofIdx(nmat, solidx[k], stressCmp[i][j], rdof, 0)) = 0.0;
+        for (size_t l=1; l<rdof; ++l) {
+          U(e, deformDofIdx(nmat, solidx[k], i, j, rdof, l)) = 0.0;
+          P(e, stressDofIdx(nmat, solidx[k], stressCmp[i][j], rdof, l)) = 0.0;
+        }
+      }
+    for (size_t l=0; l<rdof; ++l)
+      U(e, epsPDofIdx(nmat, solidx[k], rdof, l)) = 0.0;
+    return;
+  }
 
-  // Set g and zero elastic (deviatoric) Cauchy stress DOFs ONLY (not pressure)
+  // Robust spherical replacement target -- see isotropicTarget().
+  auto gtarget_mat = isotropicTarget(g);
+  tk::real new_gii = gtarget_mat[0][0];
+
+  // Blend g/stress/eps_p toward their target (spherical g / zero stress /
+  // zero eps_p) instead of snapping to it in one step. A hard snap makes the
+  // face flux at the very next stage jump by the FULL error (which can be
+  // O(1e3) for a badly-diverged g), large enough to blow up a neighboring
+  // element's Newton solve or collapse dt. Damping bounds that per-stage
+  // jump; since this element keeps re-triggering solidTensorUnphysical() on
+  // subsequent stages until it actually converges, the state still relaxes
+  // fully to the target over a few stages.
+  const auto relax = solidResetRelaxFactor();
+
+  // Blend g and zero elastic (deviatoric) Cauchy stress DOFs ONLY (not
+  // pressure). If g itself is non-finite, blending with it (g + relax *
+  // (target - g)) just propagates the NaN/Inf forever -- damping only
+  // converges when g is finite-but-implausible. In that case snap straight
+  // to the target instead of blending.
   for (size_t i=0;i<3;++i)
     for (size_t j=0;j<3;++j) {
-      U(e, deformDofIdx(nmat, solidx[k], i, j, rdof, 0)) = (i==j) ? new_gii : 0.0;
-      P(e, stressDofIdx(nmat, solidx[k], stressCmp[i][j], rdof, 0)) = 0.0;
-      // Clear higher DOFs for g and elastic stress
+      tk::real gtarget = (i==j) ? new_gii : 0.0;
+      U(e, deformDofIdx(nmat, solidx[k], i, j, rdof, 0)) =
+        std::isfinite(g[i][j]) ? g[i][j] + relax * (gtarget - g[i][j])
+                                : gtarget;
+      auto& stress0 = P(e, stressDofIdx(nmat, solidx[k], stressCmp[i][j],
+        rdof, 0));
+      stress0 = std::isfinite(stress0) ? stress0 * (1.0 - relax) : 0.0;
+      // Blend higher DOFs for g and elastic stress toward zero
       for (size_t l=1; l<rdof; ++l) {
-        U(e, deformDofIdx(nmat, solidx[k], i, j, rdof, l)) = 0.0;
-        P(e, stressDofIdx(nmat, solidx[k], stressCmp[i][j], rdof, l)) = 0.0;
+        auto& gl = U(e, deformDofIdx(nmat, solidx[k], i, j, rdof, l));
+        gl = std::isfinite(gl) ? gl * (1.0 - relax) : 0.0;
+        auto& stressl = P(e, stressDofIdx(nmat, solidx[k], stressCmp[i][j],
+          rdof, l));
+        stressl = std::isfinite(stressl) ? stressl * (1.0 - relax) : 0.0;
       }
     }
+
+  // Also blend accumulated equivalent plastic strain toward zero: a stale/
+  // corrupted eps_p history left behind by a g-reset would otherwise keep
+  // inflating the hardening-law yield stress indefinitely, even though the
+  // tensor state it was derived from has just been discarded as unreliable.
+  for (size_t l=0; l<rdof; ++l) {
+    auto& epsl = U(e, epsPDofIdx(nmat, solidx[k], rdof, l));
+    epsl = std::isfinite(epsl) ? epsl * (1.0 - relax) : 0.0;
+  }
 }
 
 std::array< std::array< tk::real, 3 >, 3 >
