@@ -101,16 +101,9 @@ MultiSpeciesProblemCouetteFlow::analyticSolution(
   constexpr tk::real ymax = 0.1;
   constexpr tk::real umax = 10.0;
 
-  const auto nspec = inciter::g_inputdeck.get<
-    tag::multispecies, tag::nspec >();
-
   const auto vertical_fraction =
     std::clamp( (y-ymin)/(ymax-ymin), 0.0, 1.0 );
   const auto u = umax * vertical_fraction;
 
-  auto s = couetteState( ncomp, mat_blk, u );
-  s.resize(ncomp + 1);
-  s[ncomp + inciter::multispecies::temperatureIdx(nspec,0)] = T;
-
-  return s;
+  return couetteState( ncomp, mat_blk, u );
 }

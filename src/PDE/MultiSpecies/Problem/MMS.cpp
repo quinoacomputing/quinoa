@@ -76,16 +76,8 @@ MultiSpeciesProblemMMS::analyticSolution(
 //! \param[in] t Time where to evaluate the solution
 //! \return Values of all components evaluated at (x,y,z,t)
 // *****************************************************************************
-{ 
-  const auto nspec = g_inputdeck.get< eq, tag::nspec >();
-
-  const auto temperature = 1.0 + 0.1 * std::cos(2*M_PI * (x + y + z) - 2.0 * t);
-
-  auto s = initialize(ncomp, mat_blk, x, y, z, t);
-  s.resize(ncomp + 1);
-  s[ncomp + multispecies::temperatureIdx(nspec,0)] = temperature;
-
-  return s; 
+{
+  return initialize(ncomp, mat_blk, x, y, z, t);
 }
 
 tk::SrcFn::result_type

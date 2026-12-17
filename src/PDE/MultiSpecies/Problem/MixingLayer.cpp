@@ -137,12 +137,6 @@ MultiSpeciesProblemMixingLayer::analyticSolution(
 //! \param[in] y Vertical coordinate where to evaluate the solution
 //! \return Values of all components evaluated at (x,y,z,t)
 // *****************************************************************************
-{ 
-  const auto nspec = g_inputdeck.get< eq, tag::nspec >();
-
-  auto s = initialize(ncomp, mat_blk, x, y, z, t);
-  s.resize(ncomp + 1);
-  s[ncomp + multispecies::temperatureIdx(nspec,0)] = T;
-
-  return s; 
+{
+  return initialize(ncomp, mat_blk, x, y, z, t);
 }
