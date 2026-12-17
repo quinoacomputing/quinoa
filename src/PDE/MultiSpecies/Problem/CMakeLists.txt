@@ -3,7 +3,7 @@ add_library(MultiSpeciesProblem
             FieldOutput.cpp
             MixingLayer.cpp
             CouetteFlow.cpp
-            MMS.cpp)
+            MultiSpecViscMMS.cpp)
 
 target_include_directories(MultiSpeciesProblem PUBLIC
                            ${QUINOA_SOURCE_DIR}

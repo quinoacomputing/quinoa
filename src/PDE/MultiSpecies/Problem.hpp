@@ -46,7 +46,7 @@
 #include "Problem/UserDefined.hpp"
 #include "Problem/MixingLayer.hpp"
 #include "Problem/CouetteFlow.hpp"
-#include "Problem/MMS.hpp"
+#include "Problem/MultiSpecViscMMS.hpp"
 
 namespace inciter {
 
@@ -55,7 +55,7 @@ using MultiSpeciesProblems =
   brigand::list< MultiSpeciesProblemUserDefined
                , MultiSpeciesProblemMixingLayer
                , MultiSpeciesProblemCouetteFlow
-               , MultiSpeciesProblemMMS
+               , MultiSpeciesProblemMultiSpecViscMMS
                >;
 
 } // inciter::

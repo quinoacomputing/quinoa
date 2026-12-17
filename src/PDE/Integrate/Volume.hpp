@@ -30,6 +30,7 @@ void
 volIntViscous(
             const ViscousTerms& viscousRhs,
             const std::vector< inciter::EOS >& mat_blk,
+            const std::size_t nspec,
             const std::size_t ndof,
             const std::size_t rdof,
             const std::size_t nelem,
