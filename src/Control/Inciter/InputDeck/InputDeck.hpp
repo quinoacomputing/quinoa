@@ -2296,7 +2296,7 @@ class InputDeck : public tk::TaggedTuple< ConfigMembers > {
         y=0.1. The same profile is imposed on surfaces configured with a
         Dirichlet boundary condition.)"});
 
-      keywords.insert({"mms",
+      keywords.insert({"multispec_visc_mms",
         "Select the 3D manufactured traveling-wave problem",
         R"(This keyword selects a single-species manufactured solution based on
         Danis and Yan. It requires viscous flow, constant viscosity mu=1e-3,

@@ -89,7 +89,7 @@ class Problem : public tk::Toggle< ProblemType > {
           { ProblemType::SINEWAVE_PACKET, "sinewave_packet" },
           { ProblemType::MIXING_LAYER, "mixing_layer" },
           { ProblemType::COUETTE_FLOW, "couette_flow" },
-          { ProblemType::MMS, "mms" }
+          { ProblemType::MMS, "multispec_visc_mms" }
         },
         //! keywords -> Enums
         { { "user_defined", ProblemType::USER_DEFINED },
@@ -118,7 +118,7 @@ class Problem : public tk::Toggle< ProblemType > {
           { "sinewave_packet", ProblemType::SINEWAVE_PACKET },
           { "mixing_layer", ProblemType::MIXING_LAYER },
           { "couette_flow", ProblemType::COUETTE_FLOW },
-          { "mms", ProblemType::MMS }
+          { "multispec_visc_mms", ProblemType::MMS }
         } )
     {}
 };
