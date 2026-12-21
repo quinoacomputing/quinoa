@@ -394,13 +394,6 @@ DG::setup()
     d->histheader( std::move(histnames) );
   }
 
-  // Select the stiff-equation residual mode for the run. The schemes are
-  // mutually exclusive (enforced by the parser), so this is set once here.
-  if (g_inputdeck.get< tag::operator_split_plasticity >())
-    m_stiffSolverMode = StiffSolverMode::OperatorSplit;
-  else
-    m_stiffSolverMode = StiffSolverMode::IMEX;
-
   // If working with IMEX-RK or operator-split plasticity, store stiff equations
   // into m_stiffEqIdx (both schemes integrate the same stiff plasticity eqs)
   if (g_inputdeck.get< tag::imex_runge_kutta >() ||
@@ -2666,12 +2659,9 @@ DG::plasticity_split_integrate()
     auto x_star = x;
 
     // Solve the local nonlinear system with Newton's method, reusing the
-    // per-stage IMEX solver. m_stiffSolverMode == OperatorSplit makes
-    // nonlinear_func_stage() assemble the backward-Euler residual about
-    // m_gStar instead of the IMEX stage residual; stage_base is unused in
-    // that branch (the residual reads m_gStar directly), so its value here
-    // is irrelevant. aii must be 1.0 so that compute_jacobian_stage()'s
-    // coeff = dt*aii matches the residual's implicit coefficient of dt.
+    // per-stage IMEX solver. With stage_base = g_afterRK and aii = 1, its
+    // residual g_afterRK + dt*stiff_rhs(x)/mm - x is the backward-Euler
+    // relaxation residual.
     x = DG::nonlinear_newton_stage(e, x, m_gStar, 1.0);
 
     // Balance the elastic-energy change from the relaxation into total energy.
@@ -2748,29 +2738,9 @@ DG::nonlinear_func_stage( std::size_t e,
 // *****************************************************************************
 {
   auto d = Disc();
-  const auto rdof = g_inputdeck.get< tag::rdof >();
   const auto ndof = g_inputdeck.get< tag::ndof >();
   const std::size_t n = x.size();
   auto vole = myGhosts()->m_geoElem(e,0);
-
-  // Operator-split plasticity: pure backward-Euler relaxation of the stiff
-  // source about the post-RK state g_afterRK (m_gStar), with no IMEX tableau
-  // history. Residual: F_i = x_i - g_afterRK_i - dt*stiff_rhs_i(x)/mm_i.
-  if (m_stiffSolverMode == StiffSolverMode::OperatorSplit) {
-    g_dgpde[d->MeshId()].stiff_rhs( e, myGhosts()->m_geoElem,
-      m_u, m_ndof, m_stiffrhs );
-    std::vector< tk::real > f(n, 0.0);
-    for (std::size_t ieq=0; ieq<m_nstiffeq; ++ieq)
-      for (std::size_t idof=0; idof<m_numEqDof[m_stiffEqIdx[ieq]]; ++idof)
-      {
-        auto stiffrmark = m_stiffEqIdx[ieq]*rdof+idof;
-        auto mm_i = vole * mass_dubiner[idof];
-        f[ieq*ndof+idof] = m_u(e, stiffrmark)
-          - m_gStar[ieq*ndof+idof]
-          - d->Dt() * m_stiffrhs(e,ieq*ndof+idof) / mm_i;
-      }
-    return f;
-  }
 
   auto rim = DG::compute_stiff_rhs_local(e, x);
 

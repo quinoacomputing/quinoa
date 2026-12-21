@@ -271,7 +271,6 @@ class DG : public CBase_DG {
       p | m_imexrk_scheme;
       p | m_nstage;
       p | m_stage;
-      p | m_stiffSolverMode;
       p | m_ndof;
       p | m_interface;
       p | m_numEqDof;
@@ -365,9 +364,6 @@ class DG : public CBase_DG {
     std::vector< std::size_t > m_imex_activeElem;
     //! Vectors that indicates which equations are stiff and non-stiff
     std::vector< std::size_t > m_stiffEqIdx, m_nonStiffEqIdx;
-    //! Which stiff-equation residual nonlinear_func() should assemble.
-    enum class StiffSolverMode { IMEX=0, OperatorSplit=1 };
-    StiffSolverMode m_stiffSolverMode = StiffSolverMode::IMEX;
     //! \brief Post-RK stiff DOFs of the element currently being relaxed, used as
     //!   the constant term in the operator-split backward-Euler residual. Transient
     //!   per-element scratch (not PUPed).
