@@ -191,7 +191,7 @@ viscousInternalFaceIntDG(
   const UnsMesh::Coords& coord,
   const inciter::FaceData& fd,
   const Fields& geoFace,
-  const Fields& geoElem,
+  const Fields& /*geoElem*/,
   const Fields& U,
   const Fields& P,
   Fields& R  )
@@ -204,7 +204,7 @@ viscousInternalFaceIntDG(
 //! \param[in] coord Array of nodal coordinates
 //! \param[in] fd Face connectivity and boundary conditions object
 //! \param[in] geoFace Face geometry array
-//! \param[in] geoElem Element geometry array
+// //! \param[in] geoElem Element geometry array
 //! \param[in] U Solution vector at recent time step
 //! \param[in] P Vector of primitives at recent time step
 //! \param[in,out] R Right-hand side vector computed

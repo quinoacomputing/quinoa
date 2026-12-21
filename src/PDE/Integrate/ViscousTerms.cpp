@@ -726,14 +726,14 @@ MultiSpeciesViscousTermsDGP1::interiorFlux(
 
 void
 MultiSpeciesViscousTermsDGP1::interfaceCorrection(
-  const std::vector< inciter::EOS >& mat_blk,
+  const std::vector< inciter::EOS >& /*mat_blk*/,
   std::size_t ncomp,
   const std::array< std::vector< tk::real >, 2 >& state,
   const std::vector<std::array<tk::real, 3>>& dir,
   std::vector<std::array< tk::real, 3>>& ic ) const
 // *****************************************************************************
 //! \brief Compute the interface correction term for the multispecies viscous flux at an interior face
-//! \param[in] mat_blk Material EOS block
+// //! \param[in] mat_blk Material EOS block
 //! \param[in] ncomp Number of components in this system
 //! \param[in] state Left and right high-order face states
 //! \param[in] dir direction vectors computed from interiorFlux

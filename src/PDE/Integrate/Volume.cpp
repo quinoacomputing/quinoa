@@ -115,9 +115,6 @@ tk::volIntViscous(
       if (dof_el > 10)
         eval_dBdx_p3( igp, coordgp, jacInv, dBdx );
 
-      // Compute the coordinates of quadrature point at physical domain
-      auto gp = eval_gp( igp, coordel, coordgp );
-
       // Compute the basis function
       eval_basis( dof_el, coordgp[0][igp], coordgp[1][igp], coordgp[2][igp],
         B );
@@ -128,7 +125,7 @@ tk::volIntViscous(
       if(dof_el > 1)
       {
         state = viscousRhs.stateAt(mat_blk, U, P, e, dof_el, B );
-        
+
         grad = {};
         vgrad = {};
         hess = {};
@@ -144,7 +141,7 @@ tk::volIntViscous(
         for (auto& flux : visc_fl)
           for (auto& component : flux)
             component = -component;
-            
+
         update_rhs( ncomp, ndof, dof_el, wt, e, dBdx, visc_fl, R );
       }
     }

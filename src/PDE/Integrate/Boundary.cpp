@@ -197,15 +197,15 @@ void
 viscousBoundaryFaceIntDG(
   const ViscousTerms& viscousRhs,
   const std::vector< inciter::EOS >& mat_blk,
-  const std::size_t nspec,
+  const std::size_t /*nspec*/,
   const std::size_t ndof,
-  const std::size_t rdof,
+  const std::size_t /*rdof*/,
   const std::vector< std::size_t >& bcconfig,
   const std::vector< std::size_t >& inpoel,
   const UnsMesh::Coords& coord,
   const inciter::FaceData& fd,
   const Fields& geoFace,
-  const Fields& geoElem,
+  const Fields& /*geoElem*/,
   const Fields& U,
   const Fields& P,
   real t,
@@ -221,15 +221,15 @@ viscousBoundaryFaceIntDG(
 //! \tparam ViscousTerms Policy type that computes PDE-specific viscous RHS
 //! \param[in] viscousRhs PDE-specific viscous residual policy
 //! \param[in] mat_blk Material EOS block
-//! \param[in] nspec Number of species in the PDE system
+// //! \param[in] nspec Number of species in the PDE system
 //! \param[in] ndof Number of active solution degrees of freedom
-//! \param[in] rdof Number of reconstructed degrees of freedom
+// //! \param[in] rdof Number of reconstructed degrees of freedom
 //! \param[in] bcconfig Boundary configuration vector for multiple side sets
 //! \param[in] inpoel Element-node connectivity
 //! \param[in] coord Array of nodal coordinates
 //! \param[in] fd Face connectivity and boundary conditions object
 //! \param[in] geoFace Face geometry array
-//! \param[in] geoElem Element geometry array
+// //! \param[in] geoElem Element geometry array
 //! \param[in] U Solution vector at recent time step
 //! \param[in] P Vector of primitives at recent time step
 //! \param[in] t Physical time

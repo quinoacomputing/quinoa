@@ -28,7 +28,7 @@ using inciter::MultiSpeciesProblemMultiSpecViscMMS;
 
 tk::InitializeFn::result_type
 MultiSpeciesProblemMultiSpecViscMMS::initialize( ncomp_t ncomp,
-  const std::vector< EOS >& mat_blk,
+  const std::vector< EOS >& /*mat_blk*/,
   tk::real x, tk::real y, tk::real z,
   tk::real t)
 // *****************************************************************************

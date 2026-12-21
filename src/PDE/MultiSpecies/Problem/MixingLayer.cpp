@@ -66,12 +66,12 @@ tk::real mixingLayerVelocityProfile( tk::real eta )
 tk::InitializeFn::result_type
 MultiSpeciesProblemMixingLayer::initialize( ncomp_t ncomp,
   const std::vector< EOS >& mat_blk,
-  tk::real x, tk::real y, tk::real,
+  tk::real /*x*/, tk::real y, tk::real,
   tk::real)
 // *****************************************************************************
 //! Evaluate analytical solution at (x,y,z,t) for all components
 //! \param[in] ncomp Number of scalar components in this PDE system
-//! \param[in] x X coordinate where to evaluate the solution
+// //! \param[in] x X coordinate where to evaluate the solution
 //! \param[in] y Y coordinate where to evaluate the solution
 //! \return Values of all components evaluated at (x,y,z,t)
 //! \note The function signature must follow tk::InitializeFn
