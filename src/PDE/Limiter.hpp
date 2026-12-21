@@ -111,12 +111,13 @@ VertexBasedMultiMat_P1(
   const tk::UnsMesh::Coords& coord,
   const tk::FluxFn& flux,
   const std::vector< std::size_t >& solidx,
+  const std::vector< int >& srcFlag,
   tk::Fields& U,
   tk::Fields& P,
   std::size_t nmat,
   std::vector< std::size_t >& shockmarker );
 
-//! Kuzmin's vertex-based limiter for multi-material DGP2
+//! Kuzmin's vertex-based limiter for multi-material DGP2 and DGP3
 void
 VertexBasedMultiMat_P2(
   const bool pref,
@@ -170,7 +171,7 @@ VertexBasedMultiSpecies_P1(
   std::size_t nspec,
   std::vector< std::size_t >& shockmarker );
 
-//! Kuzmin's vertex-based limiter for multi-species DGP2
+//! Kuzmin's vertex-based limiter for multi-species DGP2 and DGP3
 void
 VertexBasedMultiSpecies_P2(
   const std::map< std::size_t, std::vector< std::size_t > >& esup,

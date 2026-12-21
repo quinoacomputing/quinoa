@@ -27,7 +27,8 @@ constexpr std::size_t NGvol( const std::size_t ndof ) {
   return ndof == 1 ? 1 :
          ndof == 4 ? 5 :
          ndof == 10 ? 11 :
-         throw std::logic_error("ndof must be one of 1,4,10");
+         ndof == 20 ? 24 :
+         throw std::logic_error("ndof must be one of 1,4,10,20");
 }
 
 
@@ -37,7 +38,8 @@ constexpr std::size_t NGfa( const std::size_t ndof ) {
   return ndof == 1 ? 1 :
          ndof == 4 ? 3 :
          ndof == 10 ? 6 :
-         throw std::logic_error("ndof must be one of 1,4,10");
+         ndof == 20 ? 12 :
+         throw std::logic_error("ndof must be one of 1,4,10,20");
 }
 
 //! \brief Initialization of number of Gauss points for volume integration
@@ -47,7 +49,8 @@ constexpr std::size_t NGdiag( const std::size_t ndof ) {
   return ndof == 1 ? 1 :
          ndof == 4 ? 4 :
          ndof == 10 ? 14 :
-         throw std::logic_error("ndof must be one of 1,4,10");
+         ndof == 20 ? 24 :
+         throw std::logic_error("ndof must be one of 1,4,10,20");
 }
 
 //! \brief Initialization of number of Gauss points for volume integration
@@ -57,12 +60,13 @@ constexpr std::size_t NGinit( const std::size_t ndof ) {
   return ndof == 1 ? 1 :
          ndof == 4 ? 14 :
          ndof == 10 ? 14 :
-         throw std::logic_error("ndof must be one of 1,4,10");
+         ndof == 20 ? 24 :
+         throw std::logic_error("ndof must be one of 1,4,10,20");
 }
 
 //! Diagonal mass matrix for Dubiner basis functions on a reference tetrahedron
 //! \return Diagonal mass matrix
-constexpr std::array< real, 10 > massMatrixDubiner() {
+constexpr std::array< real, 20 > massMatrixDubiner() {
   return {{
     1.0,
     1.0/10.0,
@@ -73,7 +77,17 @@ constexpr std::array< real, 10 > massMatrixDubiner() {
     1.0/14.0,
     1.0/7.0,
     3.0/14.0,
-    3.0/7.0 }};
+    3.0/7.0,
+    1.0/84.0,
+    1.0/60.0,
+    1.0/45.0,
+    1.0/36.0,
+    1.0/27.0,
+    1.0/18.0,
+    1.0/12.0,
+    1.0/9.0,
+    1.0/6.0,
+    1.0/3.0 }};
 }
 
 //! Face centroid coords in standard-tet-reference frame

@@ -246,6 +246,145 @@ tk::GaussQuadratureTet( const std::size_t NG,
     }
     break;
 
+    case 24:
+    {
+      // Keast (1986), degree 6, weights normalized to sum to 1
+      const tk::real a1 = 0.2146028712591520;
+      const tk::real b1 = 0.3561913862225439;
+      const tk::real a2 = 0.0406739585346114;
+      const tk::real b2 = 0.8779781243961660;
+      const tk::real a3 = 0.3223378901422755;
+      const tk::real b3 = 0.0329863295731735;
+      const tk::real c = 0.0636610018750175;
+      const tk::real d = 0.2696723314583158;
+      const tk::real e = 0.6030056647916492;
+      const tk::real w1 = 0.0399227502581675;
+      const tk::real w2 = 0.0100772110553206;
+      const tk::real w3 = 0.0553571815436547;
+      const tk::real w4 = 0.0482142857142857;
+
+      coordgp[0][0] = a1;
+      coordgp[1][0] = a1;
+      coordgp[2][0] = a1;
+      wgp[0]        = w1;
+
+      coordgp[0][1] = b1;
+      coordgp[1][1] = a1;
+      coordgp[2][1] = a1;
+      wgp[1]        = w1;
+
+      coordgp[0][2] = a1;
+      coordgp[1][2] = b1;
+      coordgp[2][2] = a1;
+      wgp[2]        = w1;
+
+      coordgp[0][3] = a1;
+      coordgp[1][3] = a1;
+      coordgp[2][3] = b1;
+      wgp[3]        = w1;
+
+      coordgp[0][4] = a2;
+      coordgp[1][4] = a2;
+      coordgp[2][4] = a2;
+      wgp[4]        = w2;
+
+      coordgp[0][5] = b2;
+      coordgp[1][5] = a2;
+      coordgp[2][5] = a2;
+      wgp[5]        = w2;
+
+      coordgp[0][6] = a2;
+      coordgp[1][6] = b2;
+      coordgp[2][6] = a2;
+      wgp[6]        = w2;
+
+      coordgp[0][7] = a2;
+      coordgp[1][7] = a2;
+      coordgp[2][7] = b2;
+      wgp[7]        = w2;
+
+      coordgp[0][8] = a3;
+      coordgp[1][8] = a3;
+      coordgp[2][8] = a3;
+      wgp[8]        = w3;
+
+      coordgp[0][9] = b3;
+      coordgp[1][9] = a3;
+      coordgp[2][9] = a3;
+      wgp[9]        = w3;
+
+      coordgp[0][10] = a3;
+      coordgp[1][10] = b3;
+      coordgp[2][10] = a3;
+      wgp[10]       = w3;
+
+      coordgp[0][11] = a3;
+      coordgp[1][11] = a3;
+      coordgp[2][11] = b3;
+      wgp[11]       = w3;
+
+      coordgp[0][12] = c;
+      coordgp[1][12] = d;
+      coordgp[2][12] = e;
+      wgp[12]       = w4;
+
+      coordgp[0][13] = c;
+      coordgp[1][13] = e;
+      coordgp[2][13] = d;
+      wgp[13]       = w4;
+
+      coordgp[0][14] = d;
+      coordgp[1][14] = c;
+      coordgp[2][14] = e;
+      wgp[14]       = w4;
+
+      coordgp[0][15] = d;
+      coordgp[1][15] = e;
+      coordgp[2][15] = c;
+      wgp[15]       = w4;
+
+      coordgp[0][16] = e;
+      coordgp[1][16] = c;
+      coordgp[2][16] = d;
+      wgp[16]       = w4;
+
+      coordgp[0][17] = e;
+      coordgp[1][17] = d;
+      coordgp[2][17] = c;
+      wgp[17]       = w4;
+
+      coordgp[0][18] = c;
+      coordgp[1][18] = c;
+      coordgp[2][18] = e;
+      wgp[18]       = w4;
+
+      coordgp[0][19] = c;
+      coordgp[1][19] = e;
+      coordgp[2][19] = c;
+      wgp[19]       = w4;
+
+      coordgp[0][20] = e;
+      coordgp[1][20] = c;
+      coordgp[2][20] = c;
+      wgp[20]       = w4;
+
+      coordgp[0][21] = c;
+      coordgp[1][21] = c;
+      coordgp[2][21] = d;
+      wgp[21]       = w4;
+
+      coordgp[0][22] = c;
+      coordgp[1][22] = d;
+      coordgp[2][22] = c;
+      wgp[22]       = w4;
+
+      coordgp[0][23] = d;
+      coordgp[1][23] = c;
+      coordgp[2][23] = c;
+      wgp[23]       = w4;
+    }
+    break;
+
     default: Throw("Quadrature not supported for number of points = " + std::to_string(NG));
   }
 }
@@ -341,6 +480,70 @@ tk::GaussQuadratureTri( const std::size_t NG,
       wgp[5]        = w2;
       break;
     }
+
+    case 12:
+    {
+      // Dunavant (1985), degree 6
+      const tk::real a1 = 0.2492867451709104;
+      const tk::real b1 = 0.5014265096581791;
+      const tk::real a2 = 0.0630890144915022;
+      const tk::real b2 = 0.8738219710169955;
+      const tk::real c = 0.0531450498448169;
+      const tk::real d = 0.3103524510337844;
+      const tk::real e = 0.6365024991213987;
+      const tk::real w1 = 0.1167862757263794;
+      const tk::real w2 = 0.0508449063702068;
+      const tk::real w3 = 0.0828510756183736;
+
+      coordgp[0][0] = a1;
+      coordgp[1][0] = a1;
+      wgp[0]        = w1;
+
+      coordgp[0][1] = b1;
+      coordgp[1][1] = a1;
+      wgp[1]        = w1;
+
+      coordgp[0][2] = a1;
+      coordgp[1][2] = b1;
+      wgp[2]        = w1;
+
+      coordgp[0][3] = a2;
+      coordgp[1][3] = a2;
+      wgp[3]        = w2;
+
+      coordgp[0][4] = b2;
+      coordgp[1][4] = a2;
+      wgp[4]        = w2;
+
+      coordgp[0][5] = a2;
+      coordgp[1][5] = b2;
+      wgp[5]        = w2;
+
+      coordgp[0][6] = d;
+      coordgp[1][6] = e;
+      wgp[6]        = w3;
+
+      coordgp[0][7] = e;
+      coordgp[1][7] = d;
+      wgp[7]        = w3;
+
+      coordgp[0][8] = c;
+      coordgp[1][8] = e;
+      wgp[8]        = w3;
+
+      coordgp[0][9] = e;
+      coordgp[1][9] = c;
+      wgp[9]        = w3;
+
+      coordgp[0][10] = c;
+      coordgp[1][10] = d;
+      wgp[10]       = w3;
+
+      coordgp[0][11] = d;
+      coordgp[1][11] = c;
+      wgp[11]       = w3;
+    }
+    break;
 
     default: Throw("Quadrature not supported for number of points = " + std::to_string(NG));
   }

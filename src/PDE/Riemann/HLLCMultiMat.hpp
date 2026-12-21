@@ -33,13 +33,15 @@ struct HLLCMultiMat {
 //! HLLC approximate Riemann solver flux function
   //! \param[in] fn Face/Surface normal
   //! \param[in] u Left and right unknown/state vector
+  //! \param[in] wn Mesh velocity normal to face
   //! \return Riemann solution according to Harten-Lax-van Leer-Contact
   //! \note The function signature must follow tk::RiemannFluxFn
   static tk::RiemannFluxFn::result_type
   flux( const std::vector< EOS >& mat_blk,
         const std::array< tk::real, 3 >& fn,
         const std::array< std::vector< tk::real >, 2 >& u,
-        const std::vector< std::array< tk::real, 3 > >& = {} )
+        const std::vector< std::array< tk::real, 3 > >& = {},
+        const tk::real wn = 0 )
   {
     auto nmat = g_inputdeck.get< tag::multimat, tag::nmat >();
     const auto& solidx = g_inputdeck.get< tag::matidxmap, tag::solidx >();
@@ -143,6 +145,10 @@ struct HLLCMultiMat {
     auto vnl = tk::rotateVector({ul, vl, wl}, fn);
     auto vnr = tk::rotateVector({ur, vr, wr}, fn);
 
+    // ALE mesh motion relative normal velocity
+    vnl[0] -= wn;
+    vnr[0] -= wn;
+
     // Signal velocities
     auto Sl = std::min((vnl[0]-acl), (vnr[0]-acr));
     auto Sr = std::max((vnl[0]+acl), (vnr[0]+acr));
@@ -152,105 +158,67 @@ struct HLLCMultiMat {
 
     // Middle-zone (star) variables
     // -------------------------------------------------------------------------
-    // the stress in the star zone is theoretically equivalent when derived
-    // from the left or right state. However, there might be differences
-    // numerically due to truncation etc. Hence two separate evaluations
-    // are used.
-    std::vector< std::array< std::array< tk::real, 3 >, 3 > >
-      asignnlStar, asignnrStar;
-    std::array< std::array< tk::real, 3 >, 3 >
-      signnlStar{{{0,0,0},{0,0,0},{0,0,0}}},
-      signnrStar{{{0,0,0},{0,0,0},{0,0,0}}};
-    std::array< std::array< tk::real, 3 >, 3 >
-      siglStar{{{0,0,0},{0,0,0},{0,0,0}}}, sigrStar{{{0,0,0},{0,0,0},{0,0,0}}};
-    asignnlStar.resize(nmat);
-    asignnrStar.resize(nmat);
-    std::array< tk::real, 3 > TnlStar{{0, 0, 0}}, TnrStar{{0, 0, 0}};
+    // The mixture star traction (normal and tangential components in the face
+    // frame) is common to the left and right star zones, and is computed once
+    // (TnStarRot). The per-material partial tractions are not: alpha_k jumps
+    // across the contact, so each side keeps its own aTn{l,r}StarRot[k].
+    std::vector< std::array< tk::real, 3 > >
+      aTnlStarRot(nmat), aTnrStarRot(nmat);
     std::vector< std::array< tk::real, 3 > > aTnlStar, aTnrStar;
+
+    // Solid volume fraction at the face. Shear coupling between the two
+    // sides is only physical where a solid carries shear, so fade it out
+    // in fluid-only regions (recovers classical HLLC there).
+    tk::real phiL(0.0), phiR(0.0);
+    for (std::size_t k=0; k<nmat; ++k)
+      if (solidx[k] > 0) {
+        phiL += u[0][volfracIdx(nmat,k)];
+        phiR += u[1][volfracIdx(nmat,k)];
+      }
+    const auto phi = std::min(1.0, std::max(phiL, phiR));
+
+    // Mixture star velocities from the mixture jump conditions
+    // (Ndanou et al. 2015, Sec. 5.1.1): m(v* - v) = sigma* - sigma
+    const auto mL = rhol*(vnl[0]-Sl);
+    const auto mR = rhor*(vnr[0]-Sr);
+    std::array< tk::real, 3 > vnlStar{{Sm, 0.0, 0.0}}, vnrStar{{Sm, 0.0, 0.0}};
+    // Mixture star traction in the face frame, (sigma*_11, sigma*_12,
+    // sigma*_13) of Ndanou et al. 2015, Sec. 5.1.1
+    std::array< tk::real, 3 > TnStarRot{{
+      ( mR*signnl[0][0] - mL*signnr[0][0] + mL*mR*(vnr[0]-vnl[0]) )
+        / (mR-mL), 0.0, 0.0 }};
+    for (std::size_t i=1; i<3; ++i) {
+      TnStarRot[i] = phi * ( mR*signnl[i][0]
+                           - mL*signnr[i][0]
+                           + mL*mR*(vnr[i]-vnl[i]))
+                           / (mR-mL);
+      vnlStar[i] = vnl[i] + (TnStarRot[i] - signnl[i][0]) / mL;
+      vnrStar[i] = vnr[i] + (TnStarRot[i] - signnr[i][0]) / mR;
+    }
+    const auto TnStar = tk::unrotateVector(TnStarRot, fn);
+
     for (std::size_t k=0; k<nmat; ++k) {
       for (std::size_t i=0; i<3; ++i)
-        for (std::size_t j=0; j<3; ++j)
-        {
-          asignnlStar[k][i][j] = asignnl[k][i][j];
-          asignnrStar[k][i][j] = asignnr[k][i][j];
-        }
-
-      for (std::size_t i=0; i<1; ++i)
       {
-        asignnlStar[k][i][i] -=
-          u[0][densityIdx(nmat,k)]*(Sl-vnl[0])*(Sm-vnl[0]);
-        asignnrStar[k][i][i] -=
-          u[1][densityIdx(nmat,k)]*(Sr-vnr[0])*(Sm-vnr[0]);
+        aTnlStarRot[k][i] = asignnl[k][i][0]
+          + u[0][densityIdx(nmat,k)]*(vnl[0]-Sl)*(vnlStar[i]-vnl[i]);
+        aTnrStarRot[k][i] = asignnr[k][i][0]
+          + u[1][densityIdx(nmat,k)]*(vnr[0]-Sr)*(vnrStar[i]-vnr[i]);
       }
 
-      for (std::size_t i=1; i<3; ++i)
-      {
-        asignnlStar[k][i][0] =
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]*asignnr[k][i][0]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]*asignnl[k][i][0]
-          + (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          * (Sm-Sr)*u[1][densityIdx(nmat,k)]
-          * (vnl[i]-vnr[i]) ) /
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]);
-        asignnrStar[k][i][0] =
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]*asignnr[k][i][0]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]*asignnl[k][i][0]
-          + (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          * (Sm-Sr)*u[1][densityIdx(nmat,k)]
-          * (vnl[i]-vnr[i]) ) /
-          ( (Sm-Sl)*u[0][densityIdx(nmat,k)]
-          - (Sm-Sr)*u[1][densityIdx(nmat,k)]);
-      }
-      // Symmetry
-      asignnlStar[k][0][1] = asignnlStar[k][1][0];
-      asignnlStar[k][0][2] = asignnlStar[k][2][0];
-      asignnrStar[k][0][1] = asignnrStar[k][1][0];
-      asignnrStar[k][0][2] = asignnrStar[k][2][0];
-
-      for (std::size_t i=0; i<3; ++i)
-        for (std::size_t j=0; j<3; ++j)
-        {
-          signnlStar[i][j] += asignnlStar[k][i][j];
-          signnrStar[i][j] += asignnrStar[k][i][j];
-        }
-
-      auto asiglStar = tk::unrotateTensor(asignnlStar[k], fn);
-      auto asigrStar = tk::unrotateTensor(asignnrStar[k], fn);
-      for (std::size_t i=0; i<3; ++i)
-        for (std::size_t j=0; j<3; ++j)
-        {
-          siglStar[i][j] += asiglStar[i][j];
-          sigrStar[i][j] += asigrStar[i][j];
-        }
-      aTnlStar.push_back(tk::matvec(asiglStar, fn));
-      aTnrStar.push_back(tk::matvec(asigrStar, fn));
-      for (std::size_t i=0; i<3; ++i)
-      {
-        TnlStar[i] += aTnlStar[k][i];
-        TnrStar[i] += aTnrStar[k][i];
-      }
+      aTnlStar.push_back(tk::unrotateVector(aTnlStarRot[k], fn));
+      aTnrStar.push_back(tk::unrotateVector(aTnrStarRot[k], fn));
     }
 
     auto w_l = (vnl[0]-Sl)/(Sm-Sl);
     auto w_r = (vnr[0]-Sr)/(Sm-Sr);
 
-    std::array< tk::real, 3 > vnlStar, vnrStar;
-    // u*_L
-    vnlStar[0] = Sm;
-    vnlStar[1] = vnl[1]
-      + (signnlStar[1][0] - signnl[1][0]) / (w_l*rhol*(vnl[0]-Sl));
-    vnlStar[2] = vnl[2]
-      + (signnlStar[2][0] - signnl[2][0]) / (w_l*rhol*(vnl[0]-Sl));
-    // u*_R
-    vnrStar[0] = Sm;
-    vnrStar[1] = vnr[1]
-      + (signnrStar[1][0] - signnr[1][0]) / (w_r*rhor*(vnr[0]-Sr));
-    vnrStar[2] = vnr[2]
-      + (signnrStar[2][0] - signnr[2][0]) / (w_r*rhor*(vnr[0]-Sr));
-
     auto vlStar = tk::unrotateVector(vnlStar, fn);
     auto vrStar = tk::unrotateVector(vnrStar, fn);
+
+    const auto unl = vnl[0] + wn;
+    const auto unr = vnr[0] + wn;
+    const auto unStar = Sm + wn;
 
     auto uStar = u;
 
@@ -279,12 +247,12 @@ struct HLLCMultiMat {
       uStar[0][volfracIdx(nmat, k)] = u[0][volfracIdx(nmat, k)];
       uStar[0][densityIdx(nmat, k)] = w_l * u[0][densityIdx(nmat, k)];
       uStar[0][energyIdx(nmat, k)] = w_l * u[0][energyIdx(nmat, k)]
-        + ( - asignnl[k][0][0]*vnl[0]
+        + ( - asignnl[k][0][0]*unl
             - asignnl[k][1][0]*vnl[1]
             - asignnl[k][2][0]*vnl[2]
-            + asignnlStar[k][0][0]*vnlStar[0]
-            + asignnlStar[k][1][0]*vnlStar[1]
-            + asignnlStar[k][2][0]*vnlStar[2]
+            + aTnlStarRot[k][0]*unStar
+            + aTnlStarRot[k][1]*vnlStar[1]
+            + aTnlStarRot[k][2]*vnlStar[2]
           ) / (Sm-Sl);
       rholStar += uStar[0][densityIdx(nmat, k)];
 
@@ -307,12 +275,12 @@ struct HLLCMultiMat {
       uStar[1][volfracIdx(nmat, k)] = u[1][volfracIdx(nmat, k)];
       uStar[1][densityIdx(nmat, k)] = w_r * u[1][densityIdx(nmat, k)];
       uStar[1][energyIdx(nmat, k)] = w_r * u[1][energyIdx(nmat, k)]
-        + ( - asignnr[k][0][0]*vnr[0]
+        + ( - asignnr[k][0][0]*unr
             - asignnr[k][1][0]*vnr[1]
             - asignnr[k][2][0]*vnr[2]
-            + asignnrStar[k][0][0]*vnrStar[0]
-            + asignnrStar[k][1][0]*vnrStar[1]
-            + asignnrStar[k][2][0]*vnrStar[2]
+            + aTnrStarRot[k][0]*unStar
+            + aTnrStarRot[k][1]*vnrStar[1]
+            + aTnrStarRot[k][2]*vnrStar[2]
           ) / (Sm-Sr);
       rhorStar += uStar[1][densityIdx(nmat, k)];
     }
@@ -336,18 +304,19 @@ struct HLLCMultiMat {
               flx[deformIdx(nmat,solidx[k],i,j)] = (
                 gl[k][i][0] * ul +
                 gl[k][i][1] * vl +
-                gl[k][i][2] * wl ) * fn[j];
+                gl[k][i][2] * wl ) * fn[j]
+                - wn * gl[k][i][j];
         }
       }
 
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt((aTnl[k][0]*aTnl[k][0]
-                                +aTnl[k][1]*aTnl[k][1]
-                                +aTnl[k][2]*aTnl[k][2])));
+        flx.push_back(-(aTnl[k][0]*fn[0]
+                       +aTnl[k][1]*fn[1]
+                       +aTnl[k][2]*fn[2]));
       // Store Riemann velocity
-      flx.push_back(vnl[0]);
+      flx.push_back((vnl[0]+wn));
       for (std::size_t k=0; k<nmat; ++k) {
         if (solidx[k] > 0) {
           for (std::size_t i=0; i<3; ++i)
@@ -366,35 +335,42 @@ struct HLLCMultiMat {
 
     else if (Sl < 0.0 && 0.0 <= Sm) {
 
+      std::array< tk::real, 3 > ulStarPhysical{{
+          vlStar[0] + wn*fn[0],
+          vlStar[1] + wn*fn[1],
+          vlStar[2] + wn*fn[2]
+        }};
+
       for (std::size_t idir=0; idir<3; ++idir)
        flx[momentumIdx(nmat, idir)] =
-         vlStar[idir] * rholStar * Sm - TnlStar[idir];
+         ulStarPhysical[idir] * rholStar * Sm - TnStar[idir];
 
       for (std::size_t k=0; k<nmat; ++k) {
         flx[volfracIdx(nmat, k)] = uStar[0][volfracIdx(nmat, k)] * Sm;
         flx[densityIdx(nmat, k)] = uStar[0][densityIdx(nmat, k)] * Sm;
         flx[energyIdx(nmat, k)] = uStar[0][energyIdx(nmat, k)] * Sm
-          - vlStar[0] * aTnlStar[k][0]
-          - vlStar[1] * aTnlStar[k][1]
-          - vlStar[2] * aTnlStar[k][2];
+          - ulStarPhysical[0] * aTnlStar[k][0]
+          - ulStarPhysical[1] * aTnlStar[k][1]
+          - ulStarPhysical[2] * aTnlStar[k][2];
         if (solidx[k] > 0) {
           for (std::size_t i=0; i<3; ++i)
-              for (std::size_t j=0; j<3; ++j)
-                flx[deformIdx(nmat,solidx[k],i,j)] = (
-                  glStar[k][i][0] * vlStar[0] +
-                  glStar[k][i][1] * vlStar[1] +
-                  glStar[k][i][2] * vlStar[2] ) * fn[j];
-          }
+            for (std::size_t j=0; j<3; ++j)
+              flx[deformIdx(nmat,solidx[k],i,j)] =
+                ( glStar[k][i][0] * ulStarPhysical[0]
+                + glStar[k][i][1] * ulStarPhysical[1]
+                + glStar[k][i][2] * ulStarPhysical[2] ) * fn[j]
+                - wn * glStar[k][i][j];
+        }
       }
 
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt(aTnlStar[k][0]*aTnlStar[k][0]
-                               +aTnlStar[k][1]*aTnlStar[k][1]
-                               +aTnlStar[k][2]*aTnlStar[k][2]));
+        flx.push_back(-(aTnlStar[k][0]*fn[0]
+                       +aTnlStar[k][1]*fn[1]
+                       +aTnlStar[k][2]*fn[2]));
       // Store Riemann velocity
-      flx.push_back(Sm);
+      flx.push_back(Sm+wn);
       for (std::size_t k=0; k<nmat; ++k) {
         if (solidx[k] > 0) {
           for (std::size_t i=0; i<3; ++i)
@@ -413,35 +389,42 @@ struct HLLCMultiMat {
 
     else if (Sm < 0.0 && 0.0 <= Sr) {
 
+      std::array< tk::real, 3 > urStarPhysical{{
+          vrStar[0] + wn*fn[0],
+          vrStar[1] + wn*fn[1],
+          vrStar[2] + wn*fn[2]
+        }};
+
       for (std::size_t idir=0; idir<3; ++idir)
         flx[momentumIdx(nmat, idir)] =
-          vrStar[idir] * rhorStar * Sm - TnrStar[idir];
+          urStarPhysical[idir] * rhorStar * Sm - TnStar[idir];
 
       for (std::size_t k=0; k<nmat; ++k) {
         flx[volfracIdx(nmat, k)] = uStar[1][volfracIdx(nmat, k)] * Sm;
         flx[densityIdx(nmat, k)] = uStar[1][densityIdx(nmat, k)] * Sm;
         flx[energyIdx(nmat, k)] = uStar[1][energyIdx(nmat, k)] * Sm
-          - vrStar[0] * aTnrStar[k][0]
-          - vrStar[1] * aTnrStar[k][1]
-          - vrStar[2] * aTnrStar[k][2];
+          - urStarPhysical[0] * aTnrStar[k][0]
+          - urStarPhysical[1] * aTnrStar[k][1]
+          - urStarPhysical[2] * aTnrStar[k][2];
         if (solidx[k] > 0) {
           for (std::size_t i=0; i<3; ++i)
               for (std::size_t j=0; j<3; ++j)
-                flx[deformIdx(nmat,solidx[k],i,j)] = (
-                  grStar[k][i][0] * vrStar[0] +
-                  grStar[k][i][1] * vrStar[1] +
-                  grStar[k][i][2] * vrStar[2] ) * fn[j];
+                flx[deformIdx(nmat,solidx[k],i,j)] =
+                  ( grStar[k][i][0] * urStarPhysical[0]
+                  + grStar[k][i][1] * urStarPhysical[1]
+                  + grStar[k][i][2] * urStarPhysical[2] ) * fn[j]
+                  - wn * grStar[k][i][j];
           }
       }
 
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt(aTnrStar[k][0]*aTnrStar[k][0]
-                               +aTnrStar[k][1]*aTnrStar[k][1]
-                               +aTnrStar[k][2]*aTnrStar[k][2]));
+        flx.push_back(-(aTnrStar[k][0]*fn[0]
+                       +aTnrStar[k][1]*fn[1]
+                       +aTnrStar[k][2]*fn[2]));
       // Store Riemann velocity
-      flx.push_back(Sm);
+      flx.push_back(Sm+wn);
       for (std::size_t k=0; k<nmat; ++k) {
         if (solidx[k] > 0) {
           for (std::size_t i=0; i<3; ++i)
@@ -475,18 +458,19 @@ struct HLLCMultiMat {
                 flx[deformIdx(nmat,solidx[k],i,j)] = (
                   gr[k][i][0] * ur +
                   gr[k][i][1] * vr +
-                  gr[k][i][2] * wr ) * fn[j];
+                  gr[k][i][2] * wr ) * fn[j]
+                  - wn * gr[k][i][j];
           }
       }
 
       // Quantities for non-conservative terms
       // Store Riemann-advected partial pressures
       for (std::size_t k=0; k<nmat; ++k)
-        flx.push_back(std::sqrt(aTnr[k][0]*aTnr[k][0]
-                               +aTnr[k][1]*aTnr[k][1]
-                               +aTnr[k][2]*aTnr[k][2]));
+        flx.push_back(-(aTnr[k][0]*fn[0]
+                       +aTnr[k][1]*fn[1]
+                       +aTnr[k][2]*fn[2]));
       // Store Riemann velocity
-      flx.push_back(vnr[0]);
+      flx.push_back(vnr[0]+wn);
       for (std::size_t k=0; k<nmat; ++k) {
         if (solidx[k] > 0) {
           for (std::size_t i=0; i<3; ++i)

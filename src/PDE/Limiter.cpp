@@ -515,6 +515,7 @@ VertexBasedMultiMat_P1(
   const tk::UnsMesh::Coords& coord,
   const tk::FluxFn& flux,
   const std::vector< std::size_t >& solidx,
+  const std::vector< int >& srcFlag,
   tk::Fields& U,
   tk::Fields& P,
   std::size_t nmat,
@@ -532,6 +533,7 @@ VertexBasedMultiMat_P1(
 //! \param[in] coord Array of nodal coordinates
 //! \param[in] flux Riemann flux function to use
 //! \param[in] solidx Solid material index indicator
+//! \param[in] srcFlag Whether the energy source was added
 //! \param[in,out] U High-order solution vector which gets limited
 //! \param[in,out] P High-order vector of primitives which gets limited
 //! \param[in] nmat Number of materials in this PDE system
@@ -635,7 +637,7 @@ VertexBasedMultiMat_P1(
       for (std::size_t k=0; k<nmat; ++k)
         alAvg[k] = U(e, volfracDofIdx(nmat,k,rdof,0));
       auto intInd = interfaceIndicator(nmat, alAvg, matInt);
-      if ((intsharp > 0) && intInd) {
+      if ((intsharp > 0) && intInd && srcFlag[e] == 0) {
         for (std::size_t k=0; k<nmat; ++k) {
           if (matInt[k]) {
             phic[volfracIdx(nmat,k)] = 1.0;
@@ -693,7 +695,7 @@ VertexBasedMultiMat_P2(
   std::size_t nmat,
   std::vector< std::size_t >& shockmarker )
 // *****************************************************************************
-//  Kuzmin's vertex-based limiter for multi-material DGP2
+//  Kuzmin's vertex-based limiter for multi-material DGP2 and DGP3
 //! \param[in] pref Indicator for p-adaptive algorithm
 //! \param[in] esup Elements surrounding points
 //! \param[in] inpoel Element connectivity
@@ -813,7 +815,7 @@ VertexBasedMultiMat_P2(
       }
 
       PositivityLimiting(nmat, 1, mat_blk, ndof, dof_el, ndofel, e,
-        inpoel, coord, fd.Esuel(), U, P, phic_p1, phic_p2, phip_p1, phic_p2);
+        inpoel, coord, fd.Esuel(), U, P, phic_p1, phic_p2, phip_p1, phip_p2);
 
       // limits under which compression is to be performed
       std::vector< std::size_t > matInt(nmat, 0);
@@ -1059,18 +1061,6 @@ VertexBasedMultiSpecies_P1(
       PositivityLimiting(1, nspec, mat_blk, rdof, dof_el, ndofel, e,
         inpoel, coord, fd.Esuel(), U, P, phic, phic_p2, phip, phip_p2);
 
-      // TODO: Unit sum of mass fractions is maintained by using common limiter
-      // for all species densities. Investigate better approaches.
-      if (!g_inputdeck.get< tag::accuracy_test >()) {
-        tk::real phi_rhos_p1(1.0);
-        for (std::size_t k=0; k<nspec; ++k)
-          phi_rhos_p1 = std::min( phi_rhos_p1,
-            phic[multispecies::densityIdx(nspec, k)] );
-        // same limiter for all densities
-        for (std::size_t k=0; k<nspec; ++k)
-          phic[multispecies::densityIdx(nspec, k)] = phi_rhos_p1;
-      }
-
       // apply limiter function
       for (std::size_t c=0; c<ncomp; ++c)
       {
@@ -1108,7 +1098,7 @@ VertexBasedMultiSpecies_P2(
   std::size_t nspec,
   std::vector< std::size_t >& shockmarker )
 // *****************************************************************************
-//  Kuzmin's vertex-based limiter for multi-species DGP2
+//  Kuzmin's vertex-based limiter for multi-species DGP2 and DGP3
 //! \param[in] esup Elements surrounding points
 //! \param[in] inpoel Element connectivity
 //! \param[in] ndofel Vector of local number of degrees of freedom
@@ -2695,6 +2685,7 @@ void MarkShockCells ( const bool pref,
 
     tk::real power = 0.0;
     if(dof_el == 10)  power = 1.5;
+    else if(dof_el == 20)  power = 2.0;
     else              power = 1.0;
 
     // Evaluate the threshold

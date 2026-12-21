@@ -516,8 +516,10 @@ surfInt( const bool pref,
          const VelFn& vel,
          const Fields& U,
          const Fields& P,
+         const Fields& W,
          const std::vector< std::size_t >& ndofel,
          const tk::real /*dt*/,
+         const std::vector< int >& srcFlag,
          Fields& R,
          std::vector< std::vector< tk::real > >& riemannDeriv,
          int intsharp )
@@ -539,7 +541,9 @@ surfInt( const bool pref,
 //! \param[in] vel Function to use to query prescribed velocity (if any)
 //! \param[in] U Solution vector at recent time step
 //! \param[in] P Vector of primitives at recent time step
+//! \param[in] W Mesh velocity vector at recent time step
 //! \param[in] ndofel Vector of local number of degrees of freedom
+//! \param[in] srcFlag Whether a source was added to each element
 // //! \param[in] dt Delta time
 //! \param[in,out] R Right-hand side vector computed
 //! \param[in,out] riemannDeriv Derivatives of partial-pressures and velocities
@@ -550,6 +554,7 @@ surfInt( const bool pref,
 //!   default 0, so that it is unused for single-material and transport.
 // *****************************************************************************
 {
+  const auto& ale = inciter::g_inputdeck.get< tag::ale, tag::ale >();
   const auto& esuf = fd.Esuf();
   const auto& inpofa = fd.Inpofa();
 
@@ -684,15 +689,23 @@ surfInt( const bool pref,
       auto wt = wgp[igp] * geoFace(f,0);
 
       evalPolynomialSol(mat_blk, intsharp, ncomp, nprim, rdof, nmat, el, dof_el,
-        inpoel, coord, geoElem, ref_gp_l, B_l, U, P, state[0]);
+        inpoel, coord, geoElem, ref_gp_l, B_l, U, P, state[0], srcFlag[el]);
       evalPolynomialSol(mat_blk, intsharp, ncomp, nprim, rdof, nmat, er, dof_er,
-        inpoel, coord, geoElem, ref_gp_r, B_r, U, P, state[1]);
+        inpoel, coord, geoElem, ref_gp_r, B_r, U, P, state[1], srcFlag[er]);
 
       // evaluate prescribed velocity (if any)
       auto v = vel( ncomp, gp[0], gp[1], gp[2], t );
 
+      // mesh velocity at quadrature point
+      tk::real wn_igp(0.0);
+      if (ale) {
+        auto w_igp = evaluateMeshVelTri( f, igp, inpofa, coordgp, W );
+        // mesh velocity normal to element face
+        wn_igp = tk::dot(w_igp, fn);
+      }
+
       // compute flux
-      auto fl = flux( mat_blk, fn, state, v );
+      auto fl = flux( mat_blk, fn, state, v, wn_igp );
 
       // Add the surface integration term to the rhs
       update_rhs_fa( ncomp, nmat, ndof, ndofel[el], ndofel[er], wt, fn,
@@ -752,39 +765,10 @@ update_rhs_fa( ncomp_t ncomp,
     R(el, mark) -= wt * fl[c];
     R(er, mark) += wt * fl[c];
 
-    if(ndof_l > 1)          //DG(P1)
-    {
-      R(el, mark+1) -= wt * fl[c] * B_l[1];
-      R(el, mark+2) -= wt * fl[c] * B_l[2];
-      R(el, mark+3) -= wt * fl[c] * B_l[3];
-    }
-
-    if(ndof_r > 1)          //DG(P1)
-    {
-      R(er, mark+1) += wt * fl[c] * B_r[1];
-      R(er, mark+2) += wt * fl[c] * B_r[2];
-      R(er, mark+3) += wt * fl[c] * B_r[3];
-    }
-
-    if(ndof_l > 4)          //DG(P2)
-    {
-      R(el, mark+4) -= wt * fl[c] * B_l[4];
-      R(el, mark+5) -= wt * fl[c] * B_l[5];
-      R(el, mark+6) -= wt * fl[c] * B_l[6];
-      R(el, mark+7) -= wt * fl[c] * B_l[7];
-      R(el, mark+8) -= wt * fl[c] * B_l[8];
-      R(el, mark+9) -= wt * fl[c] * B_l[9];
-    }
-
-    if(ndof_r > 4)          //DG(P2)
-    {
-      R(er, mark+4) += wt * fl[c] * B_r[4];
-      R(er, mark+5) += wt * fl[c] * B_r[5];
-      R(er, mark+6) += wt * fl[c] * B_r[6];
-      R(er, mark+7) += wt * fl[c] * B_r[7];
-      R(er, mark+8) += wt * fl[c] * B_r[8];
-      R(er, mark+9) += wt * fl[c] * B_r[9];
-    }
+    for (std::size_t i=1; i<ndof_l; ++i)
+      R(el, mark+i) -= wt * fl[c] * B_l[i];
+    for (std::size_t i=1; i<ndof_r; ++i)
+      R(er, mark+i) += wt * fl[c] * B_r[i];
   }
 
   // Prep for non-conservative terms in multimat
@@ -860,7 +844,9 @@ surfInt_constP(
   const VelFn& vel,
   const Fields& U,
   const Fields& P,
+  const Fields& W,
   const tk::real /*dt*/,
+  const std::vector< int >& srcFlag,
   Fields& R,
   std::vector< std::vector< tk::real > >& riemannDeriv,
   int intsharp )
@@ -881,6 +867,8 @@ surfInt_constP(
 //! \param[in] vel Function to use to query prescribed velocity (if any)
 //! \param[in] U Solution vector at recent time step
 //! \param[in] P Vector of primitives at recent time step
+//! \param[in] W Mesh velocity vector at recent time step
+//! \param[in] srcFlag Whether a source was added to each element
 // //! \param[in] dt Delta time
 //! \param[in,out] R Right-hand side vector computed
 //! \param[in,out] riemannDeriv Derivatives of partial-pressures and velocities
@@ -891,6 +879,7 @@ surfInt_constP(
 //!   default 0, so that it is unused for single-material and transport.
 // *****************************************************************************
 {
+  const auto& ale = inciter::g_inputdeck.get< tag::ale, tag::ale >();
   const auto& esuf = fd.Esuf();
   const auto& inpofa = fd.Inpofa();
 
@@ -996,15 +985,25 @@ surfInt_constP(
       auto wt = wgp[igp] * geoFace(f,0);
 
       evalPolynomialSol(mat_blk, intsharp, ncomp, nprim, rdof,
-        nmat, el, rdof, inpoel, coord, geoElem, ref_gp_l, B_l, U, P, state[0]);
+        nmat, el, rdof, inpoel, coord, geoElem, ref_gp_l, B_l, U, P,
+        state[0], srcFlag[el]);
       evalPolynomialSol(mat_blk, intsharp, ncomp, nprim, rdof,
-        nmat, er, rdof, inpoel, coord, geoElem, ref_gp_r, B_r, U, P, state[1]);
+        nmat, er, rdof, inpoel, coord, geoElem, ref_gp_r, B_r, U, P,
+        state[1], srcFlag[er]);
 
       // evaluate prescribed velocity (if any)
       auto v = vel( ncomp, gp[0], gp[1], gp[2], t );
 
+      // mesh velocity at quadrature point
+      tk::real wn_igp(0.0);
+      if (ale) {
+        auto w_igp = evaluateMeshVelTri( f, igp, inpofa, coordgp, W );
+        // mesh velocity normal to element face
+        wn_igp = tk::dot(w_igp, fn);
+      }
+
       // compute flux
-      auto fl = flux( mat_blk, fn, state, v );
+      auto fl = flux( mat_blk, fn, state, v, wn_igp );
 
       // Add the surface integration term to the rhs
       update_rhs_fa( ncomp, nmat, ndof, ndof, ndof, wt, fn,
@@ -1107,7 +1106,7 @@ surfIntFV(
     auto v = vel( ncomp, gp[0], gp[1], gp[2], t );
 
     // compute flux
-    auto fl = flux( mat_blk, fn, state, v );
+    auto fl = flux( mat_blk, fn, state, v, 0.0 );
 
     // compute non-conservative terms
     std::vector< tk::real > var_riemann(nmat+1, 0.0);
@@ -1372,7 +1371,7 @@ surfIntViscousMultiSpecies(
   }
   
   else
-    Throw( "Viscous operators only implemented for scheme = 'p0p1'." );
+    Throw( "Viscous operators only implemented for scheme = 'p0p1' and 'dgp1'." );
 }
 
 std::vector< real >

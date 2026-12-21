@@ -56,7 +56,9 @@ ElemDiagnostics::compute( Discretization& d,
                           const tk::Fields& geoElem,
                           const std::vector< std::size_t >& ndofel,
                           const tk::Fields& u,
-                          const tk::Fields& un ) const
+                          const tk::Fields& un,
+                          const std::size_t imex_maxiter,
+                          const std::size_t imex_activeElem ) const
 // *****************************************************************************
 //  Compute diagnostics, e.g., residuals, norms of errors, etc.
 //! \param[in] d Discretization base class to read from
@@ -65,6 +67,8 @@ ElemDiagnostics::compute( Discretization& d,
 //! \param[in] ndofel Vector of local number of degrees of freedom
 //! \param[in] u Current solution vector
 //! \param[in] un Previous time-step solution vector
+//! \param[in] imex_maxiter Max number of iterations performed for IMEX Newton
+//! \param[in] imex_activeElem Number of elements with >1 Newton iterations
 //! \return True if diagnostics have been computed
 //! \details Diagnostics are defined as some norm, e.g., L2 norm, of a quantity,
 //!    computed in mesh elements, A, as ||A||_2 = sqrt[ sum_i(A_i)^2 V_i ],
@@ -90,6 +94,9 @@ ElemDiagnostics::compute( Discretization& d,
     // Inciter/Diagnostics.h.
     std::vector< std::vector< tk::real > >
       diag( NUMDIAG, std::vector< tk::real >( u.nprop()/rdof, 0.0 ) );
+    // Rigid body motion qtys are 3d vectors
+    for (auto i : {RESFORCE, RESTORQUE, DISPLACEMNT, ROTATION})
+      diag[i].assign( 3, 0.0 );
 
     // Compute diagnostics for DG
     compute_diag(d, rdof, nchGhost, geoElem, ndofel, u, un, diag);
@@ -101,6 +108,12 @@ ElemDiagnostics::compute( Discretization& d,
     diag[ITER][0] = static_cast< tk::real >( d.It() );
     diag[TIME][0] = d.T();
     diag[DT][0] = d.Dt();
+
+    // Append IMEX diagnostics
+    // IMEXACTIVE: Percentage of total elements with nonzero implicit iterations
+    // IMEXMAXITER: Maximum number of implicit iterations on a single element
+    diag[IMEXACTIVE][0] += imex_activeElem;
+    diag[IMEXMAXITER][0] = imex_maxiter;
 
     // Contribute to diagnostics
     // Indicator if this diag computation is only for initial l2res computation
@@ -195,22 +208,8 @@ const
         auto mark = c*rdof;
         auto ugp = u(e, mark);
 
-        if(dofe > 1)
-        {
-          ugp +=  u(e, mark+1) * B[1]
-                + u(e, mark+2) * B[2]
-                + u(e, mark+3) * B[3];
-
-          if(dofe > 4)
-          {
-            ugp +=  u(e, mark+4) * B[4]
-                  + u(e, mark+5) * B[5]
-                  + u(e, mark+6) * B[6]
-                  + u(e, mark+7) * B[7]
-                  + u(e, mark+8) * B[8]
-                  + u(e, mark+9) * B[9];
-          }
-        }
+        for (std::size_t i=1; i<dofe; ++i)
+          ugp += u(e, mark+i) * B[i];
 
         // Compute sum for L2 norm of the numerical solution
         diag[L2SOL][c] += wt * ugp * ugp;

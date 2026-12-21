@@ -112,6 +112,8 @@ tk::volIntViscous(
     {
       if (dof_el > 4)
         eval_dBdx_p2( igp, coordgp, jacInv, dBdx );
+      if (dof_el > 10)
+        eval_dBdx_p3( igp, coordgp, jacInv, dBdx );
 
       // Compute the coordinates of quadrature point at physical domain
       auto gp = eval_gp( igp, coordel, coordgp );
@@ -164,7 +166,9 @@ tk::volInt( std::size_t nmat,
             const SrcFn& src,
             const Fields& U,
             const Fields& P,
+            const Fields& W,
             const std::vector< std::size_t >& ndofel,
+            const std::vector< int >& srcFlag,
             Fields& R,
             int intsharp )
 // *****************************************************************************
@@ -183,12 +187,15 @@ tk::volInt( std::size_t nmat,
 //! \param[in] src Source function to use
 //! \param[in] U Solution vector at recent time step
 //! \param[in] P Vector of primitives at recent time step
+//! \param[in] W Mesh velocity vector at recent time step
 //! \param[in] ndofel Vector of local number of degrees of freedom
+//! \param[in] srcFlag Whether a source was added to each element
 //! \param[in,out] R Right-hand side vector added to
 //! \param[in] intsharp Interface compression tag, an optional argument, with
 //!   default 0, so that it is unused for single-material and transport.
 // *****************************************************************************
 {
+  const auto& ale = inciter::g_inputdeck.get< tag::ale, tag::ale >();
   const auto& cx = coord[0];
   const auto& cy = coord[1];
   const auto& cz = coord[2];
@@ -239,6 +246,8 @@ tk::volInt( std::size_t nmat,
     {
       if (dof_el > 4)
         eval_dBdx_p2( igp, coordgp, jacInv, dBdx );
+      if (dof_el > 10)
+        eval_dBdx_p3( igp, coordgp, jacInv, dBdx );
 
       // Compute the coordinates of quadrature point at physical domain
       auto gp = eval_gp( igp, coordel, coordgp );
@@ -254,13 +263,25 @@ tk::volInt( std::size_t nmat,
       {
         evalPolynomialSol(mat_blk, intsharp, ncomp, nprim,
           rdof, nmat, e, ndofel[e], inpoel, coord, geoElem,
-          {{coordgp[0][igp], coordgp[1][igp], coordgp[2][igp]}}, B, U, P, state);
+          {{coordgp[0][igp], coordgp[1][igp], coordgp[2][igp]}}, B, U, P,
+          state, srcFlag[e]);
 
         // evaluate prescribed velocity (if any)
         auto v = vel( ncomp, gp[0], gp[1], gp[2], t );
 
         // compute flux
         auto fl = flux( ncomp, mat_blk, state, v );
+
+        // update flux according to mesh velocity at quadrature point
+        if (ale) {
+          auto w_igp = evaluateMeshVelTet( e, igp, inpoel, coordgp, W );
+
+          for (std::size_t c=0; c<ncomp; ++c) {
+            for (std::size_t i=0; i<3; ++i) {
+              fl[c][i] -= state[c]*w_igp[i];
+            }
+          }
+        }
 
         update_rhs( ncomp, ndof, dof_el, wt, e, dBdx, fl, R );
       }
@@ -306,28 +327,9 @@ tk::update_rhs( ncomp_t ncomp,
   for (ncomp_t c=0; c<ncomp; ++c)
   {
     auto mark = c*ndof;
-    R(e, mark+1) +=
-      wt * (fl[c][0]*dBdx[0][1] + fl[c][1]*dBdx[1][1] + fl[c][2]*dBdx[2][1]);
-    R(e, mark+2) +=
-      wt * (fl[c][0]*dBdx[0][2] + fl[c][1]*dBdx[1][2] + fl[c][2]*dBdx[2][2]);
-    R(e, mark+3) +=
-      wt * (fl[c][0]*dBdx[0][3] + fl[c][1]*dBdx[1][3] + fl[c][2]*dBdx[2][3]);
-
-    if( ndof_el > 4 )
-    {
-      R(e, mark+4) +=
-        wt * (fl[c][0]*dBdx[0][4] + fl[c][1]*dBdx[1][4] + fl[c][2]*dBdx[2][4]);
-      R(e, mark+5) +=
-        wt * (fl[c][0]*dBdx[0][5] + fl[c][1]*dBdx[1][5] + fl[c][2]*dBdx[2][5]);
-      R(e, mark+6) +=
-        wt * (fl[c][0]*dBdx[0][6] + fl[c][1]*dBdx[1][6] + fl[c][2]*dBdx[2][6]);
-      R(e, mark+7) +=
-        wt * (fl[c][0]*dBdx[0][7] + fl[c][1]*dBdx[1][7] + fl[c][2]*dBdx[2][7]);
-      R(e, mark+8) +=
-        wt * (fl[c][0]*dBdx[0][8] + fl[c][1]*dBdx[1][8] + fl[c][2]*dBdx[2][8]);
-      R(e, mark+9) +=
-        wt * (fl[c][0]*dBdx[0][9] + fl[c][1]*dBdx[1][9] + fl[c][2]*dBdx[2][9]);
-    }
+    for (std::size_t i=1; i<ndof_el; ++i)
+      R(e, mark+i) +=
+        wt * (fl[c][0]*dBdx[0][i] + fl[c][1]*dBdx[1][i] + fl[c][2]*dBdx[2][i]);
   }
 }
 
@@ -358,23 +360,8 @@ tk::update_rhs_src(
   {
     auto mark = c*ndof;
     R(e, mark)   += wt * s[c];
-
-    if ( ndof_el > 1 )
-    {
-      R(e, mark+1) += wt * s[c] * B[1];
-      R(e, mark+2) += wt * s[c] * B[2];
-      R(e, mark+3) += wt * s[c] * B[3];
-
-      if( ndof_el > 4 )
-      {
-        R(e, mark+4) += wt * s[c] * B[4];
-        R(e, mark+5) += wt * s[c] * B[5];
-        R(e, mark+6) += wt * s[c] * B[6];
-        R(e, mark+7) += wt * s[c] * B[7];
-        R(e, mark+8) += wt * s[c] * B[8];
-        R(e, mark+9) += wt * s[c] * B[9];
-      }
-    }
+    for (std::size_t i=1; i<ndof_el; ++i)
+      R(e, mark+i) += wt * s[c] * B[i];
   }
 }
 
@@ -394,6 +381,8 @@ tk::volInt_constP(
   const SrcFn& src,
   const Fields& U,
   const Fields& P,
+  const Fields& W,
+  const std::vector< int >& srcFlag,
   Fields& R,
   int intsharp )
 // *****************************************************************************
@@ -412,11 +401,14 @@ tk::volInt_constP(
 //! \param[in] src Source function to use
 //! \param[in] U Solution vector at recent time step
 //! \param[in] P Vector of primitives at recent time step
+//! \param[in] W Mesh velocity vector at recent time step
+//! \param[in] srcFlag Whether a source was added to each element
 //! \param[in,out] R Right-hand side vector added to
 //! \param[in] intsharp Interface compression tag, an optional argument, with
 //!   default 0, so that it is unused for single-material and transport.
 // *****************************************************************************
 {
+  const auto& ale = inciter::g_inputdeck.get< tag::ale, tag::ale >();
   const auto& cx = coord[0];
   const auto& cy = coord[1];
   const auto& cz = coord[2];
@@ -464,6 +456,7 @@ tk::volInt_constP(
     for (std::size_t igp=0; igp<ng; ++igp)
     {
       if (ndof > 4) eval_dBdx_p2( igp, coordgp, jacInv, dBdx );
+      if (ndof > 10) eval_dBdx_p3( igp, coordgp, jacInv, dBdx );
 
       // Compute the coordinates of quadrature point at physical domain
       auto gp = eval_gp( igp, coordel, coordgp );
@@ -478,13 +471,25 @@ tk::volInt_constP(
       {
         evalPolynomialSol(mat_blk, intsharp, ncomp, nprim,
           rdof, nmat, e, rdof, inpoel, coord, geoElem,
-          {{coordgp[0][igp], coordgp[1][igp], coordgp[2][igp]}}, B, U, P, state);
+          {{coordgp[0][igp], coordgp[1][igp], coordgp[2][igp]}}, B, U, P,
+          state, srcFlag[e]);
 
         // evaluate prescribed velocity (if any)
         auto v = vel( ncomp, gp[0], gp[1], gp[2], t );
 
         // comput flux
         auto fl = flux( ncomp, mat_blk, state, v );
+
+        // update flux according to mesh velocity at quadrature point
+        if (ale) {
+          auto w_igp = evaluateMeshVelTet( e, igp, inpoel, coordgp, W );
+
+          for (std::size_t c=0; c<ncomp; ++c) {
+            for (std::size_t i=0; i<3; ++i) {
+              fl[c][i] -= state[c]*w_igp[i];
+            }
+          }
+        }
 
         update_rhs( ncomp, ndof, ndof, wt, e, dBdx, fl, R );
       }
@@ -568,6 +573,9 @@ tk::volIntViscousMultiSpecies(
     MultiSpeciesViscousTermsDGP1 viscousRhs( nspec, rdof );
     volIntViscous( viscousRhs, mat_blk, nspec, ndof, rdof, nelem,
       inpoel, coord, geoElem, U, P, ndofel, R );
+  }
+  else if (ndof ==1) {
+     //Do nothing but don't exit as nothing was here in DGMultiSpecies.cpp before adding this call for DGP1
   }
   else
     Throw( "Viscous operators only implemented for scheme = 'dgp1'." );
