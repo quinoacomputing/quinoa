@@ -91,7 +91,16 @@ class MultiSpecies {
         , noOpGrad
         , noOpGrad
         , symmetryGrad
-        , noOpGrad }
+        , noOpGrad },
+        // BC conserved-gradient functions (DDG viscous terms)
+        { noOpConservedGrad        // dirichlet
+        , symmetryConservedGrad    // symmetry
+        , noOpConservedGrad        // outlet/invalid
+        , noOpConservedGrad        // farfield
+        , noOpConservedGrad        // extrapolate
+        , adiabaticWallGrad        // no-slip adiabatic wall
+        , symmetryConservedGrad    // slip wall
+        , noOpConservedGrad }      // isothermal wall
         ) );
 
       // EoS initialization
@@ -784,7 +793,7 @@ class MultiSpecies {
         for (const auto& b : m_bc)
           tk::bndSurfIntViscousMultiSpecies( nspec, m_mat_blk, ndof, rdof,
             std::get<0>(b), fd, geoFace, geoElem, inpoel, coord, t,
-            std::get<1>(b), std::get<2>(b), U, P, R );
+            std::get<1>(b), std::get<2>(b), std::get<3>(b), U, P, R );
       }
 
       // compute external (energy) sources
@@ -1339,8 +1348,9 @@ class MultiSpecies {
     const ncomp_t m_nprim;
     //! Riemann solver
     tk::RiemannFluxFn m_riemann;
-    //! BC configuration
-    BCStateFn m_bc;
+    //! \brief BC configuration: sidesets, state fn,
+    //!   primitive-gradient fn (for P0P1), conserved-gradient fn (for DDG)
+    BCConfig< tk::StateFn, tk::StateFn, tk::BoundaryGradientFn > m_bc;
     //! EOS material block
     std::vector< EOS > m_mat_blk;
 
@@ -1358,7 +1368,7 @@ class MultiSpecies {
     {
       auto nspec = g_inputdeck.get< tag::multispecies, tag::nspec >();
 
-      std::vector< std::array< tk::real, 3 > > fl( ugp.size() );
+      std::vector< std::array< tk::real, 3 > > fl( ncomp );
 
       Mixture mix(nspec, ugp, mat_blk);
       auto rhob = mix.get_mix_density();
@@ -1510,10 +1520,10 @@ class MultiSpecies {
     dirichlet( ncomp_t ncomp,
                const std::vector< EOS >& mat_blk,
                const std::vector< tk::real >& ul, tk::real x, tk::real y,
-               tk::real z, tk::real t, const std::array< tk::real, 3 >& )
+               tk::real z, tk::real t, const std::array< tk::real, 3 >& ) 
     {
-      auto ur = Problem::initialize( ncomp, mat_blk, x, y, z, t );
-      // initialize() returns only the conserved variables; append the
+      auto ur = Problem::analyticSolution( ncomp, mat_blk, x, y, z, t );
+      // analyticSolution() returns only the conserved variables; append the
       // temperature of the state so that both states have
       // the layout expected by the Riemann solvers
       auto nspec = g_inputdeck.get< tag::multispecies, tag::nspec >();

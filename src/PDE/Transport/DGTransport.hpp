@@ -75,21 +75,15 @@ class Transport {
         , extrapolate
         , invalidBC        // Slip wall BC not implemented
         , invalidBC
-        , invalidBC },      // No slip wall BC not implemented
-        // BC Gradient functions
-        { noOpGrad
-        , noOpGrad
-        , noOpGrad
-        , noOpGrad
-        , noOpGrad
-        , noOpGrad
-        , noOpGrad
-        , noOpGrad }
+        , invalidBC }      // No slip wall BC not implemented
         ) );
 
       // Inlet BC has a different structure than above BCs, so it must be 
       // handled differently than with ConfigBC
-      ConfigInletBC(m_bc, inlet, noOpGrad);
+      BCConfig< tk::StateFn, tk::StateFn > inletbc;
+      ConfigInletBC(inletbc, inlet, invalidBC);
+      for (const auto& b : inletbc)
+        m_bc.emplace_back( std::get<0>(b), std::get<1>(b) );
 
       m_problem.errchk( m_ncomp );
     }
@@ -692,7 +686,7 @@ class Transport {
     const Problem m_problem;            //!< Problem policy
     const ncomp_t m_ncomp;              //!< Number of components in this PDE
     //! BC configuration
-    BCStateFn m_bc;
+    BCConfig< tk::StateFn > m_bc;
     //! \brief EOS material block - This PDE does not require an EOS block,
     //! thus this variable has not been intialized.
     std::vector< EOS > m_mat_blk;
@@ -786,26 +780,6 @@ class Transport {
     {
       return {{ ul, Problem::initialize( ncomp, mat_blk, x, y, z, t ) }};
     }
-
-  //----------------------------------------------------------------------------
-  // Boundary Gradient functions
-  //----------------------------------------------------------------------------
-
-  //! \brief Boundary gradient function copying the left gradient to the right
-  //!   gradient at a face
-  //! \param[in] dul Left (domain-internal) state
-  //! \return Left and right states for all scalar components in this PDE
-  //!   system
-  //! \note The function signature must follow tk::StateFn.
-  static tk::StateFn::result_type
-  noOpGrad( ncomp_t,
-            const std::vector< EOS >&,
-            const std::vector< tk::real >& dul,
-            tk::real, tk::real, tk::real, tk::real,
-            const std::array< tk::real, 3 >& )
-  {
-    return {{ dul, dul }};
-  }
 };
 
 } // dg::

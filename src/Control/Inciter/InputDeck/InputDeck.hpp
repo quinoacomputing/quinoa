@@ -2312,6 +2312,26 @@ class InputDeck : public tk::TaggedTuple< ConfigMembers > {
         R"(This keyword is used to select the Richtmyer-Meshkov instability
         problem. In this problem, a shock hits a perturbed material interface.)"});
 
+      keywords.insert({"mixing_layer",
+        "Select the viscous Mixing Layer problem ",
+        R"(This keyword is used to select the viscous Mixing Layer problem.
+        In this problem, one fluid is initialized with two velocity profiles 
+        on either side of an interface.)"});
+
+      keywords.insert({"couette_flow",
+        "Select the Couette flow problem ",
+        R"(This keyword selects Couette flow in the mixing-layer domain. The
+        streamwise velocity varies linearly from 0 m/s at y=-0.1 to 10 m/s at
+        y=0.1. The same profile is imposed on surfaces configured with a
+        Dirichlet boundary condition.)"});
+
+      keywords.insert({"multispec_visc_mms",
+        "Select the 3D manufactured traveling-wave problem",
+        R"(This keyword selects a single-species manufactured solution based on
+        Danis and Yan. It requires viscous flow, constant viscosity mu=1e-3,
+        and a calorically perfect gas with R=0.4, cp=1.4, and zero internal-energy
+        offset. The source uses Pr=0.71 to match the viscous discretization.)"});
+
       // -----------------------------------------------------------------------
 
       // Initialize help: fill own keywords

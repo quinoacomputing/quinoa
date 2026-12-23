@@ -25,6 +25,7 @@
 #include <memory>
 #include <unordered_set>
 #include <functional>
+#include <tuple>
 
 #include "Types.hpp"
 #include "Fields.hpp"
@@ -39,24 +40,26 @@ namespace inciter {
 extern ctr::InputDeck g_inputdeck;
 
 using ncomp_t = tk::ncomp_t;
-using BCStateFn =
-  std::vector< std::tuple< std::vector< std::size_t >, tk::StateFn, tk::StateFn > >;
+
+//! BC configuration: sidesets and one function per BC role
+template< class... Fn >
+using BCConfig =
+  std::vector< std::tuple< std::vector< std::size_t >, Fn... > >;
 
 //! Extract BC configuration ignoring if BC not specified
 //! \note A more preferable way of catching errors such as this function
 //!   hides is during parsing, so that we don't even get here if BCs are
 //!   not correctly specified. For now we simply ignore if BCs are not
 //!   specified by allowing empty BC vectors from the user input.
+template< class... Fn >
 struct ConfigBC {
-  BCStateFn& state;    //!< BC state config: sidesets + statefn
-  const std::vector< tk::StateFn >& fn;    //!< BC state functions
-  const std::vector< tk::StateFn >& gfn;   //!< BC gradient functions
+  BCConfig< Fn... >& state;    //!< BC config: sidesets + functions
+  //! BC functions: one vector per role, one entry per BC type
+  std::tuple< const std::vector< Fn >&... > fns;
   std::size_t c;       //!< Counts BC types configured
   //! Constructor
-  ConfigBC( BCStateFn& s,
-            const std::vector< tk::StateFn >& f,
-            const std::vector< tk::StateFn >& gf ) :
-    state(s), fn(f), gfn(gf), c(0) {}
+  ConfigBC( BCConfig< Fn... >& s, const std::vector< Fn >&... f ) :
+    state(s), fns(f...), c(0) {}
   //! Function to call for each BC type
   template< typename U > void operator()( brigand::type_<U> ) {
     std::vector< std::size_t > cfg, v;
@@ -65,21 +68,27 @@ struct ConfigBC {
       v.insert(v.end(), ibc.get< U >().begin(), ibc.get< U >().end());
     }
     if (v.size() > 0) cfg = v;
-    Assert( fn.size() > c, "StateFn missing for BC type" );
-    state.push_back( { cfg, fn[c], gfn[c] } );
+    std::apply( [&]( const auto&... f ){
+      Assert( ((f.size() > c) && ...), "BC function missing for BC type" );
+      state.emplace_back( cfg, f[c]... ); }, fns );
     ++c;
   }
 };
 
+//! Deduce the BC function roles from the BC configuration being filled
+template< class... Fn >
+ConfigBC( BCConfig< Fn... >&, const std::vector< Fn >&... ) ->
+  ConfigBC< Fn... >;
+
 //! \brief Extract information on inlet BCs, which have a different structure
 //!   than other BCs
-void ConfigInletBC( BCStateFn&,
+void ConfigInletBC( BCConfig< tk::StateFn, tk::StateFn >&,
                     const tk::StateFn&,
                     const tk::StateFn& );
 
 //! \brief Extract information on back pressure BCs, which have a different
 //!   structure than other BCs
-void ConfigBackPressureBC( BCStateFn&,
+void ConfigBackPressureBC( BCConfig< tk::StateFn, tk::StateFn >&,
                            const tk::StateFn&,
                            const tk::StateFn& );
 

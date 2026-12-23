@@ -78,16 +78,7 @@ class CompFlow {
       , extrapolate
       , invalidBC         // No slip wall BC not implemented
       , symmetry
-      , invalidBC },       // Slip equivalent to symmetry without mesh motion
-      // BC Gradient functions
-      { noOpGrad
-      , noOpGrad
-      , noOpGrad
-      , noOpGrad
-      , noOpGrad
-      , noOpGrad
-      , noOpGrad
-      , noOpGrad }
+      , invalidBC }       // Slip equivalent to symmetry without mesh motion
       ) );
 
       // EoS initialization
@@ -1070,7 +1061,7 @@ class CompFlow {
     //! Riemann solver
     tk::RiemannFluxFn m_riemann;
     //! BC configuration
-    BCStateFn m_bc;
+    BCConfig< tk::StateFn > m_bc;
     //! EOS material block
     std::vector< EOS > m_mat_blk;
 
@@ -1258,22 +1249,6 @@ class CompFlow {
                  tk::real, tk::real, const std::array< tk::real, 3 >& )
     {
       return {{ ul, ul }};
-    }
-
-    //! \brief Boundary gradient function copying the left gradient to the right
-    //!   gradient at a face
-    //! \param[in] dul Left (domain-internal) state
-    //! \return Left and right states for all scalar components in this PDE
-    //!   system
-    //! \note The function signature must follow tk::StateFn.
-    static tk::StateFn::result_type
-    noOpGrad( ncomp_t,
-              const std::vector< EOS >&,
-              const std::vector< tk::real >& dul,
-              tk::real, tk::real, tk::real, tk::real,
-              const std::array< tk::real, 3 >& )
-    {
-      return {{ dul, dul }};
     }
 
     //! Compute sources corresponding to a propagating front in user-defined box

@@ -13,7 +13,7 @@
 #include "DGPDE.hpp"
 namespace inciter {
 
-void ConfigInletBC( BCStateFn& s,
+void ConfigInletBC( BCConfig< tk::StateFn, tk::StateFn >& s,
                           const tk::StateFn& f,
                           const tk::StateFn& gf )
 // *****************************************************************************
@@ -40,7 +40,7 @@ void ConfigInletBC( BCStateFn& s,
   }
 }
 
-void ConfigBackPressureBC( BCStateFn& s,
+void ConfigBackPressureBC( BCConfig< tk::StateFn, tk::StateFn >& s,
                            const tk::StateFn& f,
                            const tk::StateFn& gf )
 // *****************************************************************************

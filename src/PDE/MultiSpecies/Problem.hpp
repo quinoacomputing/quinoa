@@ -44,12 +44,18 @@
 #include <brigand/sequences/list.hpp>
 
 #include "Problem/UserDefined.hpp"
+#include "Problem/MixingLayer.hpp"
+#include "Problem/CouetteFlow.hpp"
+#include "Problem/MultiSpecViscMMS.hpp"
 
 namespace inciter {
 
 //! List of all MultiSpecies Problem policies (defined in the includes above)
 using MultiSpeciesProblems =
   brigand::list< MultiSpeciesProblemUserDefined
+               , MultiSpeciesProblemMixingLayer
+               , MultiSpeciesProblemCouetteFlow
+               , MultiSpeciesProblemMultiSpecViscMMS
                >;
 
 } // inciter::

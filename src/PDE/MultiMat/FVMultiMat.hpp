@@ -762,7 +762,7 @@ class MultiMat {
     //! Riemann solver
     tk::RiemannFluxFn m_riemann;
     //! BC configuration
-    BCStateFn m_bc;
+    BCConfig< tk::StateFn, tk::StateFn > m_bc;
     //! EOS material block
     std::vector< EOS > m_mat_blk;
 
