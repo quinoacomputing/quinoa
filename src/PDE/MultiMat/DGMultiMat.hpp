@@ -1211,6 +1211,7 @@ class MultiMat {
                                  tk::Fields& U ) const
     {
       const auto ndof = g_inputdeck.get< tag::ndof >();
+      const auto rdof = g_inputdeck.get< tag::rdof >();
       auto nmat = g_inputdeck.get< tag::multimat, tag::nmat >();
       const auto& solidx = inciter::g_inputdeck.get<
         tag::matidxmap, tag::solidx >();
@@ -1220,7 +1221,7 @@ class MultiMat {
       std::size_t ksld = 0;
       for (std::size_t k=0; k<nmat; ++k)
       {
-        tk::real alpha = U(e, inciter::volfracDofIdx(nmat, k, ndof, 0));
+        tk::real alpha = U(e, inciter::volfracDofIdx(nmat, k, rdof, 0));
         if (solidx[k] > 0)
         {
           tk::real dpsi = 0.0;
@@ -1266,7 +1267,7 @@ class MultiMat {
           for (std::size_t idof=0; idof<ndof; ++idof)
             // Should have B[idof] here for it to work for high order
             // Currently, only useful for ndof=1
-            U(e, energyDofIdx(nmat,k,ndof,idof)) += dE_vol;
+            U(e, energyDofIdx(nmat,k,rdof,idof)) += dE_vol;
           ksld++;
         }
       }
