@@ -17,6 +17,23 @@ number of processors, the control file path, and the exodus mesh file path.
 Other options and help can be accessed by passing the `--help` argument to
 `inciter`. The full list can also be found @ref inciter_cmd "here".
 
+@section running_smp Running in Charm++'s SMP mode
+
+If Charm++ has been built in SMP mode (see @ref build_smp), `inciter` must also
+be passed the `+mpi_thread_multiple` argument (requires Charm++ 8.1.3 or
+newer), because worker threads make MPI calls. Leave one core per process for
+the communication thread. With two processes per two-socket node, i.e., one
+process per socket, on `N` nodes of `C` cores per socket, run
+
+@code{.bash}
+./charmrun +p $((2*N*(C-1))) Main/inciter -c <control-file> -i <exo-mesh-file> -v +ppn $((C-1)) +mpi_thread_multiple
+@endcode
+
+@note Check that Charm++ reports at startup
+`Charm++> Level of thread support used: MPI_THREAD_MULTIPLE (desired: MPI_THREAD_MULTIPLE)`.
+If "used" shows a lower level, the MPI library did not grant it. On older Cray
+MPICH versions, `export MPICH_MAX_THREAD_SAFETY=multiple` before the run.
+
 @section control_files Control files
 
 Quinoa uses the [Lua](https://www.lua.org/) file format for control files

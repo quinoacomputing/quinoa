@@ -30,9 +30,22 @@ The standard way to build from source is to perform the following steps.
 
 All executables will be under `build/Main/`.
 
-If all of the above steps finished without error, Quinoa has successfully been built.
-For other advanced build options, see the page on @ref build "Advanced builds".
-
 For MacOS build instructions, see @ref build_macos.
 
+@section easybuild_smp SMP build
+
+To build in Charm++'s symmetric multi-processing (SMP) mode (see also
+@ref build_smp), modify the above steps as follows.
+
+- To build Charm++ in SMP mode, pass `-DCHARM_EXTRA_ARGS="smp"` to the third-party library cmake configuration step
+
+       cmake -DCMAKE_CXX_COMPILER=mpicxx -DCMAKE_C_COMPILER=mpicc -DCMAKE_Fortran_COMPILER=mpif90 -DCHARM_EXTRA_ARGS="smp" .. && make -sj8
+
+- To build Quinoa in SMP mode, pass `-DRUNNER_ARGS="--bind-to none -oversubscribe"` to the Quinoa cmake configuration step
+
+       cmake -DCMAKE_CXX_COMPILER=mpicxx -DCMAKE_C_COMPILER=mpicc -DRUNNER_ARGS="--bind-to none -oversubscribe" ../src && make -sj8
+
 */
+
+If all of the above steps finished without error, Quinoa has successfully been built.
+For other advanced build options, see the page on @ref build "Advanced builds".

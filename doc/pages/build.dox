@@ -193,7 +193,7 @@ done by configuring the TPL build as
        cmake -DCMAKE_CXX_COMPILER=mpicxx -DCMAKE_C_COMPILER=mpicc -DCMAKE_Fortran_COMPILER=mpif90 -DCHARM_EXTRA_ARGS="smp" <path-to-TPL-CMakeLists.txt>
 
 @note Multiple extra arguments to the Charm++ build can be passed to the cmake
-variable `CMAKE_EXTRA_ARGS` separated by semi-colons.
+variable `CHARM_EXTRA_ARGS` separated by semi-colons.
 
 You can run the unit-, and regression tests in SMP mode as, e.g.,
 

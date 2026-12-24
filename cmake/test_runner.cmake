@@ -77,6 +77,12 @@ endif()
 # Set Charm++'s +ppn argument (if configured, used in SMP mode)
 if (PPN)
   set(PPN "+ppn;${PPN}")
+  # Inciter calls MPI from worker threads (e.g., via Zoltan2), so request
+  # MPI_THREAD_MULTIPLE from Charm++ (requires Charm++ >= 8.1.3)
+  get_filename_component(TEST_EXECUTABLE_NAME ${TEST_EXECUTABLE} NAME)
+  if (TEST_EXECUTABLE_NAME STREQUAL "inciter")
+    list(APPEND PPN "+mpi_thread_multiple")
+  endif()
 endif()
 
 if (USE_VALGRIND)
