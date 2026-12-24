@@ -760,7 +760,8 @@ class DGPDE {
                                tk::Fields& unk,
                                tk::Fields& prim,
                                std::size_t nielem )
-      const override { data.cleanTraceMaterial( t, geoElem, unk, prim, nielem ); }
+      const override { data.cleanTraceMaterial( t, geoElem, unk, prim,
+        nielem ); }
       void physSrc( tk::real t,
                     const tk::Fields& geoElem,
                     const std::unordered_map< std::size_t,

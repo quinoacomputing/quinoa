@@ -81,6 +81,20 @@ struct HLLCMultiMat {
     std::vector< std::array< std::array< tk::real, 3 >, 3 > > gnl, gnr;
     std::vector< std::array< std::array< tk::real, 3 >, 3 > > asignnl, asignnr;
 
+    // Mirrors the det(g) criterion in solidTensorUnphysical(), but operates
+    // on a locally-extracted tensor instead of indexing into the global
+    // solution field (not available here). Used below to keep a degenerate
+    // solid g-tensor from poisoning the shared wave speeds Sl/Sm/Sr -- a bad
+    // sound speed from one trace cell's broken g would otherwise corrupt the
+    // (Sm-Sl)/(Sm-Sr) denominators used in every material's star-state
+    // update at this face, including a perfectly healthy neighboring fluid.
+    auto degenerateG = []( const std::array< std::array< tk::real, 3 >, 3 >& g ) {
+      auto detg = tk::determinant(g);
+      return (!std::isfinite(detg) || detg < 1e-3 || detg > 1e3);
+    };
+    const std::array< std::array< tk::real, 3 >, 3 > idT{{
+      {{1,0,0}}, {{0,1,0}}, {{0,0,1}} }};
+
     for (std::size_t k=0; k<nmat; ++k) {
       // Left state
       apl[k] = u[0][ncomp+pressureIdx(nmat, k)];
@@ -88,6 +102,13 @@ struct HLLCMultiMat {
 
       // inv deformation gradient and Cauchy stress tensors
       gl.push_back(getDeformGrad(nmat, k, u[0]));
+      // Already-degenerate g: force identity here, at the point of
+      // extraction, so every downstream use in this function (star-state
+      // blending, this material's own deformation-gradient flux, and the
+      // riemannDeriv g-push below) inherits the clean value instead of
+      // needing separate guards at each use site.
+      if (solidx[k] > 0 && degenerateG(gl[k]))
+        gl[k] = idT;
       asigl = getCauchyStress(nmat, k, ncomp, u[0]);
       for (std::size_t i=0; i<3; ++i) asigl[i][i] -= apl[k];
 
@@ -105,8 +126,8 @@ struct HLLCMultiMat {
       // rotate deformation gradient tensor for speed of sound in normal dir
       gnl.push_back(tk::rotateTensor(gl[k], fn));
       auto amatl = mat_blk[k].compute< EOS::soundspeed >(
-        u[0][densityIdx(nmat, k)], apl[k],
-        u[0][volfracIdx(nmat, k)], k, gnl[k] );
+        u[0][densityIdx(nmat, k)], apl[k], u[0][volfracIdx(nmat, k)], k,
+        (solidx[k] > 0 && degenerateG(gnl[k])) ? idT : gnl[k] );
 
       // Right state
       apr[k] = u[1][ncomp+pressureIdx(nmat, k)];
@@ -114,6 +135,9 @@ struct HLLCMultiMat {
 
       // inv deformation gradient and Cauchy stress tensors
       gr.push_back(getDeformGrad(nmat, k, u[1]));
+      // See matching gl[k] guard above.
+      if (solidx[k] > 0 && degenerateG(gr[k]))
+        gr[k] = idT;
       asigr = getCauchyStress(nmat, k, ncomp, u[1]);
       for (std::size_t i=0; i<3; ++i) asigr[i][i] -= apr[k];
 
@@ -131,8 +155,8 @@ struct HLLCMultiMat {
       // rotate deformation gradient tensor for speed of sound in normal dir
       gnr.push_back(tk::rotateTensor(gr[k], fn));
       auto amatr = mat_blk[k].compute< EOS::soundspeed >(
-        u[1][densityIdx(nmat, k)], apr[k],
-        u[1][volfracIdx(nmat, k)], k, gnr[k] );
+        u[1][densityIdx(nmat, k)], apr[k], u[1][volfracIdx(nmat, k)], k,
+        (solidx[k] > 0 && degenerateG(gnr[k])) ? idT : gnr[k] );
 
       // Mixture speed of sound
       acl += u[0][densityIdx(nmat, k)] * amatl * amatl;
@@ -155,6 +179,24 @@ struct HLLCMultiMat {
     auto Sm = ( rhor*vnr[0]*(Sr-vnr[0]) - rhol*vnl[0]*(Sl-vnl[0])
                 - signnl[0][0] + signnr[0][0] )
               /( rhor*(Sr-vnr[0]) - rhol*(Sl-vnl[0]) );
+    // HLLC theory requires Sl <= Sm <= Sr (Sm is the contact speed inside
+    // the fan bracketed by the outer signal speeds). Clamping Sm back into
+    // its theoretically-guaranteed range costs nothing in a healthy cell
+    // (clamp is a no-op there) and removes a blowup at its source. The
+    // clamp bounds are padded inward by a small epsilon so the clamped Sm
+    // can never land exactly on Sl or Sr -- otherwise (Sm-Sl)/(Sm-Sr), used
+    // as a denominator throughout the star-state math below, divides by
+    // exact zero (this is what produced a SIGFPE with p0p1/hllc). If the
+    // raw (unclamped) Sm actually fell outside [Sl,Sr] (or was non-finite)
+    // -- a real violation of the HLLC ordering assumption, not just
+    // roundoff -- the star-state construction below is not trustworthy for
+    // this face; smClamped (used in the flux dispatch further down)
+    // reroutes that case to the plain bounding-state flux instead.
+    const auto Sm_raw = Sm;
+    const auto epsSm =
+      std::min( 1.0e-10*std::max(std::abs(Sr-Sl), 1.0), 0.1*(Sr-Sl) );
+    const bool smClamped = !std::isfinite(Sm_raw) || Sm_raw < Sl || Sm_raw > Sr;
+    Sm = smClamped ? 0.5*(Sl+Sr) : std::clamp(Sm_raw, Sl+epsSm, Sr-epsSm);
 
     // Middle-zone (star) variables
     // -------------------------------------------------------------------------
@@ -246,6 +288,8 @@ struct HLLCMultiMat {
       glStar[k] = tk::unrotateTensor(gnlStar[k], fn);
       uStar[0][volfracIdx(nmat, k)] = u[0][volfracIdx(nmat, k)];
       uStar[0][densityIdx(nmat, k)] = w_l * u[0][densityIdx(nmat, k)];
+      if (solidx[k] > 0)
+        uStar[0][epsPIdx(nmat,solidx[k])] = w_l * u[0][epsPIdx(nmat,solidx[k])];
       uStar[0][energyIdx(nmat, k)] = w_l * u[0][energyIdx(nmat, k)]
         + ( - asignnl[k][0][0]*unl
             - asignnl[k][1][0]*vnl[1]
@@ -274,6 +318,8 @@ struct HLLCMultiMat {
       grStar[k] = tk::unrotateTensor(gnrStar[k], fn);
       uStar[1][volfracIdx(nmat, k)] = u[1][volfracIdx(nmat, k)];
       uStar[1][densityIdx(nmat, k)] = w_r * u[1][densityIdx(nmat, k)];
+      if (solidx[k] > 0)
+        uStar[1][epsPIdx(nmat,solidx[k])] = w_r * u[1][epsPIdx(nmat,solidx[k])];
       uStar[1][energyIdx(nmat, k)] = w_r * u[1][energyIdx(nmat, k)]
         + ( - asignnr[k][0][0]*unr
             - asignnr[k][1][0]*vnr[1]
@@ -287,7 +333,15 @@ struct HLLCMultiMat {
 
     // Numerical fluxes
     // -------------------------------------------------------------------------
-    if (0.0 <= Sl) {
+    // When the raw Sm violated the HLLC bracket (smClamped), the star-state
+    // math above (built on the sanitized/clamped Sm) is not physically
+    // meaningful for this face. Rather than trust it, bypass both star-state
+    // branches and fall back to a plain upwind choice between the pure-left
+    // and pure-right bounding-state fluxes (which don't depend on Sm at
+    // all), using the average face-normal velocity to pick a side.
+    const bool pureLeft =
+      smClamped ? (0.5*(vnl[0]+vnr[0]) >= 0.0) : (0.0 <= Sl);
+    if (pureLeft) {
 
       for (std::size_t idir=0; idir<3; ++idir)
         flx[momentumIdx(nmat, idir)] =
@@ -306,6 +360,7 @@ struct HLLCMultiMat {
                 gl[k][i][1] * vl +
                 gl[k][i][2] * wl ) * fn[j]
                 - wn * gl[k][i][j];
+          flx[epsPIdx(nmat,solidx[k])] = u[0][epsPIdx(nmat,solidx[k])] * vnl[0];
         }
       }
 
@@ -333,7 +388,7 @@ struct HLLCMultiMat {
 
     }
 
-    else if (Sl < 0.0 && 0.0 <= Sm) {
+    else if (!smClamped && Sl < 0.0 && 0.0 <= Sm) {
 
       std::array< tk::real, 3 > ulStarPhysical{{
           vlStar[0] + wn*fn[0],
@@ -360,6 +415,7 @@ struct HLLCMultiMat {
                 + glStar[k][i][1] * ulStarPhysical[1]
                 + glStar[k][i][2] * ulStarPhysical[2] ) * fn[j]
                 - wn * glStar[k][i][j];
+          flx[epsPIdx(nmat,solidx[k])] = uStar[0][epsPIdx(nmat,solidx[k])] * Sm;
         }
       }
 
@@ -387,7 +443,7 @@ struct HLLCMultiMat {
 
     }
 
-    else if (Sm < 0.0 && 0.0 <= Sr) {
+    else if (!smClamped && Sm < 0.0 && 0.0 <= Sr) {
 
       std::array< tk::real, 3 > urStarPhysical{{
           vrStar[0] + wn*fn[0],
@@ -414,6 +470,7 @@ struct HLLCMultiMat {
                   + grStar[k][i][1] * urStarPhysical[1]
                   + grStar[k][i][2] * urStarPhysical[2] ) * fn[j]
                   - wn * grStar[k][i][j];
+              flx[epsPIdx(nmat,solidx[k])] = uStar[1][epsPIdx(nmat,solidx[k])] * Sm;
           }
       }
 
@@ -443,6 +500,9 @@ struct HLLCMultiMat {
 
     else {
 
+      // Reached either because 0.0 <= Sr < Sm (normal HLLC pure-right
+      // state), or because smClamped and the upwind choice above picked
+      // the right state.
       for (std::size_t idir=0; idir<3; ++idir)
         flx[momentumIdx(nmat, idir)] =
           u[1][momentumIdx(nmat, idir)] * vnr[0] - Tnr[idir];
@@ -460,6 +520,7 @@ struct HLLCMultiMat {
                   gr[k][i][1] * vr +
                   gr[k][i][2] * wr ) * fn[j]
                   - wn * gr[k][i][j];
+              flx[epsPIdx(nmat,solidx[k])] = u[1][epsPIdx(nmat,solidx[k])] * vnr[0];
           }
       }
 

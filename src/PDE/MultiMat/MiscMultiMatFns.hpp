@@ -74,6 +74,30 @@ soundSpeedMultiMat(
   const tk::Fields& P,
   std::vector< tk::real >& ss );
 
+//! Check if a solid's deformation gradient tensor is physically implausible
+bool
+solidTensorUnphysical(
+  std::size_t nmat,
+  std::size_t k,
+  std::size_t e,
+  const tk::Fields& U );
+
+//! Check if a locally-extracted deformation gradient tensor is degenerate
+bool
+degenerateDeformGrad(
+  const std::array< std::array< tk::real, 3 >, 3 >& g );
+
+//! Anisotropy ratio of a deformation gradient tensor
+tk::real
+gAnisotropyRatio(
+  const std::array< std::array< tk::real, 3 >, 3 >& g );
+
+//! Closest well-behaved isotropic (volume-preserving) tensor to a given
+//! deformation gradient tensor
+std::array< std::array< tk::real, 3 >, 3 >
+isotropicTarget(
+  const std::array< std::array< tk::real, 3 >, 3 >& g );
+
 //! Reset the solid tensors
 void
 resetSolidTensors(
@@ -81,7 +105,8 @@ resetSolidTensors(
   std::size_t k,
   std::size_t e,
   tk::Fields& U,
-  tk::Fields& P );
+  tk::Fields& P,
+  bool hard = false );
 
 //! Get the inverse deformation gradient tensor for a material at given location
 std::array< std::array< tk::real, 3 >, 3 >

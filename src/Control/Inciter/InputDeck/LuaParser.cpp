@@ -523,9 +523,20 @@ LuaParser::storeInputDeck(
       const auto& solidx = gideck.get< tag::matidxmap, tag::solidx >();
       for (std::size_t i=0; i<solidx.size(); ++i) {
         if (solidx[i] > 0)
-          ntot += 9;
+          ntot += 10;
       }
       gideck.get< tag::ncomp >() = ntot;
+
+      // Strain hardening is only "on" if some solid actually specifies a
+      // nonzero hardening_c2 -- otherwise fall back to the pre-hardening,
+      // constant-yield-stress plasticity model (no eps_p stiff DOF), so a
+      // sanity-check run with hardening parameters omitted isolates
+      // whether a crash is caused by hardening itself.
+      bool hardening = false;
+      for (const auto& m : gideck.get< tag::material >())
+        for (auto c2 : m.get< tag::hardening_c2 >())
+          if (c2 > 0.0) hardening = true;
+      gideck.get< tag::multimat, tag::strain_hardening >() = hardening;
     }
 
     // Store species information
@@ -1500,6 +1511,18 @@ LuaParser::registerMaterials(
     checkStoreMatProp(sol_mat[imat+1], "yield_stress", ntype,
       mati_deck.get< tag::yield_stress >());
 
+    // hardening_c2
+    if (!sol_mat[imat+1]["hardening_c2"].valid())
+      sol_mat[imat+1]["hardening_c2"] = std::vector< tk::real >(ntype, 0.0);
+    checkStoreMatProp(sol_mat[imat+1], "hardening_c2", ntype,
+      mati_deck.get< tag::hardening_c2 >());
+
+    // hardening_n
+    if (!sol_mat[imat+1]["hardening_n"].valid())
+      sol_mat[imat+1]["hardening_n"] = std::vector< tk::real >(ntype, 1.0);
+    checkStoreMatProp(sol_mat[imat+1], "hardening_n", ntype,
+      mati_deck.get< tag::hardening_n >());
+
     // assign solid
     is_solid = true;
   }
@@ -1537,6 +1560,18 @@ LuaParser::registerMaterials(
     checkStoreMatProp(sol_mat[imat+1], "yield_stress", ntype,
       mati_deck.get< tag::yield_stress >());
 
+    // hardening_c2
+    if (!sol_mat[imat+1]["hardening_c2"].valid())
+      sol_mat[imat+1]["hardening_c2"] = std::vector< tk::real >(ntype, 0.0);
+    checkStoreMatProp(sol_mat[imat+1], "hardening_c2", ntype,
+      mati_deck.get< tag::hardening_c2 >());
+
+    // hardening_n
+    if (!sol_mat[imat+1]["hardening_n"].valid())
+      sol_mat[imat+1]["hardening_n"] = std::vector< tk::real >(ntype, 1.0);
+    checkStoreMatProp(sol_mat[imat+1], "hardening_n", ntype,
+      mati_deck.get< tag::hardening_n >());
+
     // assign solid
     is_solid = true;
   }
@@ -1557,6 +1592,18 @@ LuaParser::registerMaterials(
         std::vector< tk::real >(ntype, 300.0e+06);
     checkStoreMatProp(sol_mat[imat+1], "yield_stress", ntype,
       mati_deck.get< tag::yield_stress >());
+
+    // hardening_c2
+    if (!sol_mat[imat+1]["hardening_c2"].valid())
+      sol_mat[imat+1]["hardening_c2"] = std::vector< tk::real >(ntype, 0.0);
+    checkStoreMatProp(sol_mat[imat+1], "hardening_c2", ntype,
+      mati_deck.get< tag::hardening_c2 >());
+
+    // hardening_n
+    if (!sol_mat[imat+1]["hardening_n"].valid())
+      sol_mat[imat+1]["hardening_n"] = std::vector< tk::real >(ntype, 1.0);
+    checkStoreMatProp(sol_mat[imat+1], "hardening_n", ntype,
+      mati_deck.get< tag::hardening_n >());
 
     // assign solid
     is_solid = true;
@@ -1590,6 +1637,18 @@ LuaParser::registerMaterials(
         std::vector< tk::real >(ntype, 300.0e+06);
     checkStoreMatProp(sol_mat[imat+1], "yield_stress", ntype,
       mati_deck.get< tag::yield_stress >());
+
+    // hardening_c2
+    if (!sol_mat[imat+1]["hardening_c2"].valid())
+      sol_mat[imat+1]["hardening_c2"] = std::vector< tk::real >(ntype, 0.0);
+    checkStoreMatProp(sol_mat[imat+1], "hardening_c2", ntype,
+      mati_deck.get< tag::hardening_c2 >());
+
+    // hardening_n
+    if (!sol_mat[imat+1]["hardening_n"].valid())
+      sol_mat[imat+1]["hardening_n"] = std::vector< tk::real >(ntype, 1.0);
+    checkStoreMatProp(sol_mat[imat+1], "hardening_n", ntype,
+      mati_deck.get< tag::hardening_n >());
 
     // assign solid
     is_solid = true;

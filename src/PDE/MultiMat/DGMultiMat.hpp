@@ -171,7 +171,7 @@ class MultiMat {
     {
       const auto& solidx = g_inputdeck.get< tag::matidxmap, tag::solidx >();
       std::size_t nmat = g_inputdeck.get< tag::multimat, tag::nmat >();
-      return 9*numSolids(nmat, solidx);
+      return stiffStride()*numSolids(nmat, solidx);
     }
 
     //! Find how many 'non-stiff equations', which are the inverse
@@ -189,9 +189,12 @@ class MultiMat {
       stiffEqIdx.resize(nstiffeq(), 0);
       const auto& solidx = g_inputdeck.get< tag::matidxmap, tag::solidx >();
       std::size_t nmat = g_inputdeck.get< tag::multimat, tag::nmat >();
+      bool hardening =
+        g_inputdeck.get< tag::multimat, tag::strain_hardening >();
       std::size_t icnt = 0;
       for (std::size_t k=0; k<nmat; ++k)
         if (solidx[k] > 0)
+        {
           for (std::size_t i=0; i<3; ++i)
             for (std::size_t j=0; j<3; ++j)
             {
@@ -199,15 +202,32 @@ class MultiMat {
                 inciter::deformIdx(nmat, solidx[k], i, j);
               icnt++;
             }
+          if (hardening) {
+            stiffEqIdx[icnt] = inciter::epsPIdx(nmat, solidx[k]);
+            icnt++;
+          }
+        }
     }
 
     //! Locate the nonstiff equations.
     //! \param[out] nonStiffEqIdx list with pointers to nonstiff equations
+    //! \details The nonstiff equations are the complement of the stiff
+    //!   equations (see setStiffEqIdx()) within the full ncomp-sized
+    //!   component list. When strain hardening is disabled, eps_p's slot
+    //!   still exists in the solution vector but is excluded from the
+    //!   stiff set, so it is no longer true that the stiff set is simply
+    //!   the tail of the component list -- the complement must be
+    //!   computed explicitly rather than assumed contiguous.
     void setNonStiffEqIdx( std::vector< std::size_t >& nonStiffEqIdx ) const
     {
-      nonStiffEqIdx.resize(nnonstiffeq(), 0);
-      for (std::size_t icomp=0; icomp<nnonstiffeq(); icomp++)
-        nonStiffEqIdx[icomp] = icomp;
+      std::vector< std::size_t > stiffEqIdx;
+      setStiffEqIdx(stiffEqIdx);
+      std::unordered_set< std::size_t >
+        stiffSet(stiffEqIdx.begin(), stiffEqIdx.end());
+      nonStiffEqIdx.clear();
+      for (std::size_t icomp=0; icomp<m_ncomp; ++icomp)
+        if (!stiffSet.count(icomp))
+          nonStiffEqIdx.push_back(icomp);
     }
 
     //! Enforces the bounds of the defined stiff variables
@@ -216,9 +236,24 @@ class MultiMat {
     //! \param[in,out] x Stiff unknown array
     void enforceStiffBounds( std::size_t /*e*/,
                              const tk::Fields& /*U*/,
-                             std::vector< tk::real >& /*x*/ ) const
+                             std::vector< tk::real >& x ) const
     {
-      // Do not enforce any bounds.
+      // Clamp the cell-mean (P0) DOF of the accumulated equivalent plastic
+      // strain (eps_p) to be non-negative for each solid. Higher-order
+      // moments are left to the limiter's interface treatment instead of a
+      // hard clamp here.
+      if (!g_inputdeck.get< tag::multimat, tag::strain_hardening >()) return;
+      const auto ndof = g_inputdeck.get< tag::ndof >();
+      std::size_t ksld = 0;
+      const auto& solidx = g_inputdeck.get< tag::matidxmap, tag::solidx >();
+      std::size_t nmat = g_inputdeck.get< tag::multimat, tag::nmat >();
+      for (std::size_t k=0; k<nmat; ++k)
+        if (solidx[k] > 0)
+        {
+          auto idx0 = inciter::solidEpsPIdx(ksld)*ndof;
+          x[idx0] = std::max(0.0, x[idx0]);
+          ++ksld;
+        }
     }
 
     //! Initialize the compressible flow equations, prepare for time integration
@@ -550,8 +585,14 @@ class MultiMat {
               pri[pressureIdx(nmat,imat)], arhomat, alphamat, imat);
 
             if (solidx[imat] > 0) {
+              // CauchyStress is undefined for non-finite/non-positive det(g)
+              static const std::array< std::array< tk::real, 3 >, 3 > idT{{
+                {{1,0,0}}, {{0,1,0}}, {{0,0,1}} }};
+              auto detgmat = tk::determinant(gmat);
+              auto gmat_safe =
+                (std::isfinite(detgmat) && detgmat > 0.0) ? gmat : idT;
               auto asigmat = m_mat_blk[imat].template computeTensor< EOS::CauchyStress >(
-              alphamat, imat, gmat );
+                alphamat, imat, gmat_safe );
 
               pri[stressIdx(nmat,solidx[imat],0)] = asigmat[0][0];
               pri[stressIdx(nmat,solidx[imat],1)] = asigmat[1][1];
@@ -1290,6 +1331,8 @@ class MultiMat {
       auto nmat = g_inputdeck.get< tag::multimat, tag::nmat >();
       const auto& solidx = inciter::g_inputdeck.get<
         tag::matidxmap, tag::solidx >();
+      bool hardening =
+        g_inputdeck.get< tag::multimat, tag::strain_hardening >();
 
       Assert( U.nprop() == rdof*m_ncomp, "Number of components in solution "
               "vector must equal "+ std::to_string(rdof*m_ncomp) );
@@ -1336,6 +1379,12 @@ class MultiMat {
               for (std::size_t j=0; j<3; ++j)
                 g[i][j] = state[inciter::deformIdx(nmat,solidx[k],i,j)];
 
+            // current eps_p (this solid's Newton-iterate value); pinned
+            // to zero when strain hardening is disabled, reducing the
+            // yield-stress law below to constant (perfect) plasticity
+            tk::real eps_p_cur = hardening ?
+              std::max(0.0, state[inciter::epsPIdx(nmat,solidx[k])]) : 0.0;
+
             // Compute Lp
             // Reference: Ortega, A. L., Lombardini, M., Pullin, D. I., &
             // Meiron, D. I. (2014). Numerical simulation of elastic–plastic
@@ -1344,9 +1393,14 @@ class MultiMat {
             // 414-441
             std::array< std::array< tk::real, 3 >, 3 > Lp;
 
-            // 1. Compute dev(sigma)
+            // 1. Compute dev(sigma). CauchyStress is undefined for
+            // non-finite/non-positive det(g), so fall back to identity there.
+            static const std::array< std::array< tk::real, 3 >, 3 > idT{{
+              {{1,0,0}}, {{0,1,0}}, {{0,0,1}} }};
+            auto detg = tk::determinant(g);
+            auto g_safe = (std::isfinite(detg) && detg > 0.0) ? g : idT;
             auto sigma_dev = m_mat_blk[k].template computeTensor< EOS::CauchyStress >(
-              alpha, k, g );
+              alpha, k, g_safe );
             for (std::size_t i=0; i<3; ++i)
               for (std::size_t j=0; j<3; ++j)
                 sigma_dev[i][j] /= alpha;
@@ -1362,16 +1416,35 @@ class MultiMat {
                 tk::real sum1 = 0.0;
                 tk::real sum2 = 0.0;
                 for (std::size_t l=0; l<3; ++l) {
-                  sum1 += g[i][l]*sigma_dev[l][j];
-                  sum2 += sigma_dev[i][l]*g[l][j];
+                  sum1 += g_safe[i][l]*sigma_dev[l][j];
+                  sum2 += sigma_dev[i][l]*g_safe[l][j];
                 }
                 Lp[i][j] = 0.5*(sum1+sum2);
               }
 
             // 3. Divide by 2*mu*tau
-            // 'Perfect' plasticity
-            std::vector< tk::real > s(9*ndof, 0.0);
-            tk::real yield_stress = getmatprop< tag::yield_stress >(k);
+            // Strain-hardening yield stress (Barton-style, no thermal
+            // softening): sigma_Y = c1 + c2*eps_p^n
+            std::vector< tk::real > s(10*ndof, 0.0);
+            tk::real c1 = getmatprop< tag::yield_stress >(k);
+            tk::real c2 = getmatprop< tag::hardening_c2 >(k);
+            tk::real hn = getmatprop< tag::hardening_n >(k);
+            // Regularize the power-law hardening term with a small strain
+            // offset: for hn<1 the exact d/d(eps_p)[eps_p^hn] diverges at
+            // eps_p=0, which poisons the Newton solve's finite-difference
+            // stiff Jacobian (probed at a fixed perturbation size) right at
+            // t=0, when eps_p is identically zero everywhere. This is most
+            // acute in trace-material cells (near-zero solid volume
+            // fraction), where the deformation gradient is driven mostly by
+            // advection/interface-sharpening noise rather than real
+            // physics, and the FD Jacobian has no other stabilizing signal.
+            // eps_p_reg is picked large enough to flatten that initial
+            // slope and keep Newton well-conditioned there, while shifting
+            // yield_stress at eps_p=0 by only ~2%, negligible for any
+            // physically relevant eps_p.
+            constexpr tk::real eps_p_reg = 1.0e-04;
+            tk::real yield_stress =
+              c1 + c2*std::pow(eps_p_cur+eps_p_reg, hn);
             tk::real equiv_stress = 0.0;
             for (std::size_t i=0; i<3; ++i)
               for (std::size_t j=0; j<3; ++j)
@@ -1397,6 +1470,17 @@ class MultiMat {
               for (std::size_t j=0; j<3; ++j)
                 Lp[i][j] *= rel_factor/(2.0*mu);
 
+            // eps_p rate = sqrt(2/3 * Lp:Lp)
+            if (hardening) {
+              tk::real Lp_contraction = 0.0;
+              for (std::size_t i=0; i<3; ++i)
+                for (std::size_t j=0; j<3; ++j)
+                  Lp_contraction += Lp[i][j]*Lp[i][j];
+              tk::real eps_p_rate = std::sqrt(2.0/3.0*Lp_contraction);
+              for (std::size_t idof=0; idof<ndof; ++idof)
+                s[9*ndof+idof] = B[idof] * eps_p_rate;
+            }
+
             // Compute the source terms
             for (std::size_t i=0; i<3; ++i)
               for (std::size_t j=0; j<3; ++j)
@@ -1416,6 +1500,14 @@ class MultiMat {
                   std::size_t dofId = solidTensorIdx(ksld,i,j)*ndof+idof;
                   R(e, dofId) += wt * s[srcId];
                 }
+            if (hardening) {
+              for (std::size_t idof=0; idof<ndof; ++idof)
+              {
+                std::size_t srcId = 9*ndof+idof;
+                std::size_t dofId = solidEpsPIdx(ksld)*ndof+idof;
+                R(e, dofId) += wt * s[srcId];
+              }
+            }
 
             ksld++;
           }

@@ -384,7 +384,8 @@ class FVPDE {
                                tk::Fields& unk,
                                tk::Fields& prim,
                                std::size_t nielem )
-      const override { data.cleanTraceMaterial( t, geoElem, unk, prim, nielem ); }
+      const override { data.cleanTraceMaterial( t, geoElem, unk, prim,
+        nielem ); }
       void reconstruct( const tk::Fields& geoElem,
                         const inciter::FaceData& fd,
                         const std::map< std::size_t,
